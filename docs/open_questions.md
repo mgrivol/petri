@@ -9,7 +9,7 @@ Questions Q01 through Q13 track project assumptions and decisions. Open items ha
 | ID | Question | Suggested owner and evidence | Working assumption |
 |---|---|---|---|
 | Q01 | Which files reach Windows after normal smartphone transfer? | Researcher supplies unmodified transferred examples from each phone type. Record formats, dimensions, byte sizes and orientation metadata. | Support JPEG and PNG. If routine files arrive as HEIC/HEIF, validate a decoder before the pilot. |
-| Q03 | Does one outline cover each routine photograph? | Researchers demonstrate typical and difficult images, including oblique views and clipped rims. Record whether more than one dish appears. | One dish per image. Start with a circle adjustable to an ellipse. Evaluate polygons only if that fails. |
+| Q03 | Does one outline cover each routine photograph? | Researchers demonstrate typical and difficult images, including oblique views and clipped rims. Record whether more than one dish appears. | One dish per image. Start with a circle adjustable to an ellipse. Evaluate polygons only if that fails. Evidence so far: in AGAR image 5000 the dish reaches the right image edge, so an outline on the outer rim is rejected by FR-06, while images 1000 and 12000 have colonies on the rim. Check whether routine photographs leave a margin before relaxing the rule. |
 | Q04 | How many markers must remain responsive? | Researchers estimate typical and high counts. Developer compares representative files against the synthetic cases in T11. | Five images per session for testing. No fixed marker or image-count ceiling. |
 
 ## Before pilot sign-off
@@ -31,7 +31,7 @@ Questions Q01 through Q13 track project assumptions and decisions. Open items ha
 
 ## How to close an item
 
-Record the question ID, date, decision, responsible person and evidence. Update the affected [requirement](requirements.md), [test case](test_plan.md) and any changed data or deployment contract in the same change. Move closed items to the log below.
+Record the question ID, date, decision, responsible person and evidence. Update the affected [requirement](requirements.md), [test case](test_plan.md) and any changed data or deployment contract in the same change. Move closed items to the log below. Implementation decisions without a question use Dxx.
 
 ## Decision log
 
@@ -39,3 +39,6 @@ Record the question ID, date, decision, responsible person and evidence. Update 
 |---|---|---|---|---|
 | Q00 | 2026-12-23 | Develop on Linux and deliver a local web application to run on Windows 11. | Project platform and audience constraints | [Development](development.md), [Windows release](windows_release.md) |
 | Q02, Q08, Q09 | 2026-12-23 | Relax Windows OS constraints: no locked OS/browser configurations, hardware inventory, admin/standard-user split, formal installer, code signing, or enterprise backup/retention policy. Use a simple portable Windows 11 bundle (or local run) with any modern browser and local user-folder storage. | Project is a lightweight/toy project rather than an enterprise deployment. | [Requirements](requirements.md), [Windows release](windows_release.md), [Development](development.md), [Test plan](test_plan.md), [Roadmap](roadmap.md), [Tech stack](tech_stack.md) |
+| D01 | 2026-12-23 | Save edits as a number of applied operations to keep plus operations to append. | Undo, redo and branching replay correctly, and repeated requests are recognized, in the service and browser tests. | [Data model](data_model.md), [Tech stack](tech_stack.md) |
+| D02 | 2026-12-23 | Draw all markers in one shape instead of one node each. | 1,000 markers stay near 17 ms per frame with GPU rendering. | [Tech stack](tech_stack.md), [Test plan](test_plan.md) |
+| D03 | 2026-12-23 | Use Node 24 and Python 3.14, keep TypeScript on 5.x, add openapi-fetch and keep browser tests in `frontend/e2e/`. | Declared package requirements; Playwright resolves its packages from `frontend/`. | [Development](development.md), [Tech stack](tech_stack.md) |

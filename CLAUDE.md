@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-`petri` is a local web application for reviewing microbial colony counts in photographs of Petri dishes. **The repository currently contains only the specification** (`README.md` and `docs/`). There is no application code, manifest, lockfile or test yet, so none of the commands below work until the scaffold exists (roadmap M0). Update this section when that changes.
+`petri` is a local web application for reviewing microbial colony counts in photographs of Petri dishes. Manual review works end to end on Linux: projects, import, outline, markers, autosave, completion and correction. **Not implemented:** simulation, annotated PNG, print, CSV and JSON export, the launcher, Windows packaging, and tests for interrupted writes and full disks. `docs/roadmap.md` tracks progress. Update this section when that changes.
 
 The first milestone covers manual review and *simulated* results from fixed fixtures. Building or validating a real detector is out of scope for it.
 
@@ -13,7 +13,7 @@ The first milestone covers manual review and *simulated* results from fixed fixt
 - `docs/requirements.md`: scope and acceptance (FR-xx, NFR-xx)
 - `docs/data_model.md`: meaning of coordinates, revisions, corrections, counts and exports across all layers
 - `docs/tech_stack.md`: architecture, state ownership, service operations, simulation job lifecycle
-- `docs/development.md`: proposed source layout, bootstrap contract, commands
+- `docs/development.md`: source layout, toolchain, commands
 - `docs/workflow.md`: researcher-facing interactions and recovery behavior
 - `docs/test_plan.md`: acceptance cases (T01–T13), mapped to requirements
 - `docs/windows_release.md`: packaging, startup and shutdown, data locations
@@ -22,9 +22,9 @@ The first milestone covers manual review and *simulated* results from fixed fixt
 
 When a decision changes behavior, update the affected requirement, its test case and any data or deployment contract in the same change, and record the decision and evidence in the log in `open_questions.md`. Field names, schemas, operations and layout in the docs are proposals until implemented; the semantic rules are not.
 
-## Planned commands
+## Commands
 
-Run from the repository root, as proposed in `docs/development.md`:
+Run from the repository root. Node 24 comes from fnm; if `node -v` reports 18, put `~/.local/share/fnm/aliases/default/bin` first on `PATH`.
 
 ```bash
 # Setup
@@ -41,22 +41,27 @@ npm --prefix frontend run typecheck
 npm --prefix frontend run api:check      # generated TS types vs. fresh OpenAPI schema
 npm --prefix frontend run test:unit      # Vitest
 npm --prefix frontend run build
-npm --prefix frontend run test:e2e       # Playwright against the compiled frontend
+npm --prefix frontend run test:e2e       # builds, then Playwright with a temporary workspace
 
-# Single tests (standard runner syntax, not specified in the docs)
+# After changing an API schema
+npm --prefix frontend run api:generate
+
+# Single tests
 uv run --locked pytest backend/tests/test_file.py::test_name
 npm --prefix frontend run test:unit -- path/to/file.test.ts -t "test name"
+(cd frontend && npx playwright test --project=review -g "T06")   # needs a current build
 ```
 
 No linter has been chosen. The Windows bundle must be built on Windows with PyInstaller (`packaging/windows/petri.spec`).
 
 ## Architecture
 
-One Python service (FastAPI, Uvicorn, Pillow, stdlib `sqlite3`) serves both the compiled React/TypeScript/react-konva frontend and `/api` from a single loopback origin. Planned layout: `backend/src/petri/`, `frontend/src/`, `tests/fixtures/` (shared by both languages) and `tests/e2e/`.
+One Python service (FastAPI, Uvicorn, Pillow, stdlib `sqlite3`) serves both the compiled React/TypeScript/react-konva frontend and `/api` from a single loopback origin. Layout: `backend/src/petri/{api,domain,storage,imaging}`, `frontend/src/{api,domain,state,features}`, `frontend/e2e/`, and `tests/fixtures/` (shared by both languages).
 
 - **The service owns durable state; the browser owns interaction.** The browser only sees opaque IDs; only the service resolves file paths. View state (zoom, pan, filters, tool) never enters review history or exports.
 - **Domain rules live outside React and Konva.** Geometry and corrections are pure TypeScript functions mirrored in Python. Both implementations must pass the same fixtures.
-- **Simulation is an adapter** that receives an image reference, ROI snapshot and settings, and has no access to working edits. A future detector would use the same boundary.
+- **Saves are diffs of the applied operations:** `keep` the first n, then `append`. Undo is a smaller `keep`. See `frontend/src/state/saveQueue.ts` and `Repository.save_edits`.
+- **Simulation will be an adapter** that receives an image reference, ROI snapshot and settings, and has no access to working edits. A future detector would use the same boundary.
 
 Rules that span several layers:
 
@@ -76,9 +81,9 @@ Development is on Linux; end users run Windows 11 with any modern browser. Routi
 
 ## Local datasets
 
-`datasets/` is largely gitignored and very large (about 68 GB, tens of thousands of files). Avoid recursive searches or listings there, and never commit raw dataset files or archives. The `docs/` specification does not reference it.
+`datasets/` is gitignored and very large (about 68 GB, tens of thousands of files). Avoid recursive searches or listings there, and never commit raw dataset files or archives. The `docs/` specification does not reference it.
 
 - `datasets/dataset_agar/`: AGAR dataset — see `datasets/dataset_agar/README.md` for full documentation (acquisition setups, classes, JSON/COCO schemas, benchmarks) and `datasets/dataset_agar/AGAR_id_list.md` for ID ranges. Images and annotations live in `datasets/dataset_agar/data/dataset/` (`<id>.jpg`, `<id>.json`, `annotations.json`).
 - `datasets/dataset_haemolysis/`: third-party hemolysis classification code, notebooks and segment images; see its own `README.md`. It is not part of `petri`.
-- `datasets/papers/`: reference research papers (tracked in git).
+- `datasets/papers/`: reference research papers (local only, not tracked in git).
 - `datasets/archives/`: the original downloads.

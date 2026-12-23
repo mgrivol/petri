@@ -1,0 +1,49 @@
+{
+  "contains": [
+    {
+      "name": "circle",
+      "roi": {"type": "ellipse", "cx": 100, "cy": 100, "rx": 50, "ry": 50, "angle_deg": 0},
+      "points": [
+        {"x": 100, "y": 100, "inside": true},
+        {"x": 150, "y": 100, "inside": true},
+        {"x": 150.001, "y": 100, "inside": false},
+        {"x": 130, "y": 140, "inside": true},
+        {"x": 136, "y": 136, "inside": false}
+      ]
+    },
+    {
+      "name": "non-circular, rotated 90 degrees: long axis is vertical",
+      "roi": {"type": "ellipse", "cx": 400, "cy": 300, "rx": 250, "ry": 200, "angle_deg": 90},
+      "points": [
+        {"x": 400, "y": 550, "inside": true},
+        {"x": 400, "y": 550.001, "inside": false},
+        {"x": 600, "y": 300, "inside": true},
+        {"x": 649, "y": 300, "inside": false},
+        {"x": 400, "y": 50, "inside": true}
+      ]
+    },
+    {
+      "name": "30 degrees is clockwise on screen",
+      "roi": {"type": "ellipse", "cx": 0, "cy": 0, "rx": 100, "ry": 10, "angle_deg": 30},
+      "points": [
+        {"x": 77.94228634059948, "y": 45, "inside": true},
+        {"x": 77.94228634059948, "y": -45, "inside": false},
+        {"x": 86.60254037844386, "y": 50, "inside": true}
+      ]
+    }
+  ],
+  "validity": [
+    {"name": "valid", "width": 800, "height": 600, "problem": null,
+     "roi": {"type": "ellipse", "cx": 400, "cy": 300, "rx": 250, "ry": 200, "angle_deg": 0}},
+    {"name": "touches every edge", "width": 800, "height": 600, "problem": null,
+     "roi": {"type": "ellipse", "cx": 400, "cy": 300, "rx": 400, "ry": 300, "angle_deg": 0}},
+    {"name": "rotation pushes it outside", "width": 800, "height": 600, "problem": "outside_image",
+     "roi": {"type": "ellipse", "cx": 400, "cy": 300, "rx": 400, "ry": 300, "angle_deg": 90}},
+    {"name": "clipped left", "width": 800, "height": 600, "problem": "outside_image",
+     "roi": {"type": "ellipse", "cx": 99, "cy": 300, "rx": 100, "ry": 100, "angle_deg": 0}},
+    {"name": "zero radius", "width": 800, "height": 600, "problem": "degenerate",
+     "roi": {"type": "ellipse", "cx": 400, "cy": 300, "rx": 0, "ry": 100, "angle_deg": 0}},
+    {"name": "negative radius", "width": 800, "height": 600, "problem": "degenerate",
+     "roi": {"type": "ellipse", "cx": 400, "cy": 300, "rx": 100, "ry": -5, "angle_deg": 0}}
+  ]
+}

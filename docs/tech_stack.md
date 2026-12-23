@@ -17,14 +17,14 @@ The laboratory chose a dedicated browser workflow for researchers. A napari plug
 | Graphics | Konva and react-konva | Capture gestures, display markers and edit the ROI. Keep geometry independent of canvas nodes. |
 | State | Zustand and pure TypeScript functions | Share the active working copy and derive counts. Keep correction rules testable outside React. |
 | Local service | Python, FastAPI, Uvicorn | Serve the interface, coordinate requests and control the application lifecycle. |
-| Contract | Pydantic, OpenAPI, openapi-typescript | Validate requests and responses. Generate client types and check for drift. |
+| Contract | Pydantic, OpenAPI, openapi-typescript, openapi-fetch | Validate requests and responses. Generate client types, check for drift and call the API through a small typed client. |
 | Images | Pillow and Python standard library | Preserve originals, normalize orientation, generate previews and draw annotated images. |
 | Persistence | SQLite through `sqlite3` and managed local files | Store revision data transactionally and retain original bytes separately. |
 | Reporting | Python CSV and JSON writers, Pillow, browser print CSS | Build outputs from one saved revision. Consider ReportLab only if unattended PDF creation becomes necessary. |
 | Tooling | uv, npm, PyInstaller | Lock dependencies and optionally bundle a portable Windows folder. |
 | Testing | pytest, HTTPX, Vitest, Playwright | Exercise domain rules, service behavior, browser interaction and recovery. |
 
-Exact versions are pending the first cross-platform build. Check React, React DOM, Konva and react-konva together. Record the compatible set in the lockfiles.
+The lockfiles record the tested versions; a Windows build is still pending. Update React, React DOM, Konva and react-konva together. TypeScript stays on 5.x because openapi-typescript 7 does not support later versions.
 
 ## Runtime boundaries
 
@@ -57,7 +57,7 @@ Use a viewport-sized stage with three logical layers for the background, marker 
 
 During resize, preview the change through the [Konva Transformer](https://konvajs.org/api/Konva.Transformer.html). Disable flips. On completion, multiply the radii by the node scales once, reset both scales to one and validate the final geometry. A cancelled gesture restores its starting geometry.
 
-Start with individual marker nodes. If the [performance experiment](test_plan.md#performance-experiment) shows drawing or picking is limiting, compare batched drawing and a spatial index while retaining standard nodes for the active marker and ROI. Keep the same domain tests.
+All markers are drawn by one shape that stamps a prepared image per marker, and the viewer finds the marker under the pointer in canonical coordinates. The ROI uses standard Konva nodes. The [performance experiment](test_plan.md#performance-experiment) lists the first measurements. Add a spatial index only if picking becomes limiting.
 
 ### Service operations
 
@@ -67,7 +67,7 @@ These are proposed operations. Generate the definitive HTTP contract from the im
 |---|---|---|
 | Import | Project ID and image bytes | Return plate ID, canonical dimensions and preview reference per accepted image. Report per-file errors. |
 | Open | Plate ID and optional revision ID | Return the saved snapshot, sequence and source. Distinguish a missing image from an empty review. |
-| Save edits | Revision ID, expected sequence, request ID and ordered operations | Commit once and return the sequence. Signal conflicts with HTTP 409 and preserve pending edits. |
+| Save edits | Revision ID, expected sequence, request ID, number of applied operations to keep and operations to append | Commit once and return the sequence. Signal conflicts with HTTP 409 and preserve pending edits. |
 | Start simulation | Plate ID, saved revision and sequence, fixture name and parameters | Capture the exact ROI and image identity. Return a job ID for polling. |
 | Check or cancel | Job ID | Return the actual state and any supplied progress. Confirm cancellation before marking it complete. |
 | Accept result | Job ID and expected input identity | Validate the result and create a separate review after explicit acceptance. Reject stale inputs. |

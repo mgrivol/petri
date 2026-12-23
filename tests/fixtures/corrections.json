@@ -1,0 +1,995 @@
+{
+ "valid": [
+  {
+   "name": "12 markers, 0 operations",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 250,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 275,
+     "y": 300
+    },
+    {
+     "id": "s3",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s4",
+     "x": 325,
+     "y": 300
+    },
+    {
+     "id": "s5",
+     "x": 350,
+     "y": 300
+    },
+    {
+     "id": "s6",
+     "x": 375,
+     "y": 300
+    },
+    {
+     "id": "s7",
+     "x": 400,
+     "y": 300
+    },
+    {
+     "id": "s8",
+     "x": 425,
+     "y": 300
+    },
+    {
+     "id": "s9",
+     "x": 450,
+     "y": 300
+    },
+    {
+     "id": "s10",
+     "x": 475,
+     "y": 300
+    },
+    {
+     "id": "s11",
+     "x": 500,
+     "y": 300
+    },
+    {
+     "id": "s12",
+     "x": 525,
+     "y": 300
+    }
+   ],
+   "corrections": [],
+   "counts": {
+    "start": 12,
+    "net_added": 0,
+    "net_removed": 0,
+    "current": 12
+   }
+  },
+  {
+   "name": "12 markers, 2 operations",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 250,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 275,
+     "y": 300
+    },
+    {
+     "id": "s3",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s4",
+     "x": 325,
+     "y": 300
+    },
+    {
+     "id": "s5",
+     "x": 350,
+     "y": 300
+    },
+    {
+     "id": "s6",
+     "x": 375,
+     "y": 300
+    },
+    {
+     "id": "s7",
+     "x": 400,
+     "y": 300
+    },
+    {
+     "id": "s8",
+     "x": 425,
+     "y": 300
+    },
+    {
+     "id": "s9",
+     "x": 450,
+     "y": 300
+    },
+    {
+     "id": "s10",
+     "x": 475,
+     "y": 300
+    },
+    {
+     "id": "s11",
+     "x": 500,
+     "y": 300
+    },
+    {
+     "id": "s12",
+     "x": 525,
+     "y": 300
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "remove",
+     "marker_id": "s1",
+     "before": [
+      250,
+      300
+     ]
+    },
+    {
+     "id": "e2",
+     "action": "remove",
+     "marker_id": "s2",
+     "before": [
+      275,
+      300
+     ]
+    }
+   ],
+   "counts": {
+    "start": 12,
+    "net_added": 0,
+    "net_removed": 2,
+    "current": 10
+   }
+  },
+  {
+   "name": "12 markers, 5 operations",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 250,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 275,
+     "y": 300
+    },
+    {
+     "id": "s3",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s4",
+     "x": 325,
+     "y": 300
+    },
+    {
+     "id": "s5",
+     "x": 350,
+     "y": 300
+    },
+    {
+     "id": "s6",
+     "x": 375,
+     "y": 300
+    },
+    {
+     "id": "s7",
+     "x": 400,
+     "y": 300
+    },
+    {
+     "id": "s8",
+     "x": 425,
+     "y": 300
+    },
+    {
+     "id": "s9",
+     "x": 450,
+     "y": 300
+    },
+    {
+     "id": "s10",
+     "x": 475,
+     "y": 300
+    },
+    {
+     "id": "s11",
+     "x": 500,
+     "y": 300
+    },
+    {
+     "id": "s12",
+     "x": 525,
+     "y": 300
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "remove",
+     "marker_id": "s1",
+     "before": [
+      250,
+      300
+     ]
+    },
+    {
+     "id": "e2",
+     "action": "remove",
+     "marker_id": "s2",
+     "before": [
+      275,
+      300
+     ]
+    },
+    {
+     "id": "e3",
+     "action": "add",
+     "marker_id": "m1",
+     "after": [
+      400,
+      200
+     ]
+    },
+    {
+     "id": "e4",
+     "action": "add",
+     "marker_id": "m2",
+     "after": [
+      420,
+      200
+     ]
+    },
+    {
+     "id": "e5",
+     "action": "add",
+     "marker_id": "m3",
+     "after": [
+      440,
+      200
+     ]
+    }
+   ],
+   "counts": {
+    "start": 12,
+    "net_added": 3,
+    "net_removed": 2,
+    "current": 13
+   }
+  },
+  {
+   "name": "12 markers, 6 operations",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 250,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 275,
+     "y": 300
+    },
+    {
+     "id": "s3",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s4",
+     "x": 325,
+     "y": 300
+    },
+    {
+     "id": "s5",
+     "x": 350,
+     "y": 300
+    },
+    {
+     "id": "s6",
+     "x": 375,
+     "y": 300
+    },
+    {
+     "id": "s7",
+     "x": 400,
+     "y": 300
+    },
+    {
+     "id": "s8",
+     "x": 425,
+     "y": 300
+    },
+    {
+     "id": "s9",
+     "x": 450,
+     "y": 300
+    },
+    {
+     "id": "s10",
+     "x": 475,
+     "y": 300
+    },
+    {
+     "id": "s11",
+     "x": 500,
+     "y": 300
+    },
+    {
+     "id": "s12",
+     "x": 525,
+     "y": 300
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "remove",
+     "marker_id": "s1",
+     "before": [
+      250,
+      300
+     ]
+    },
+    {
+     "id": "e2",
+     "action": "remove",
+     "marker_id": "s2",
+     "before": [
+      275,
+      300
+     ]
+    },
+    {
+     "id": "e3",
+     "action": "add",
+     "marker_id": "m1",
+     "after": [
+      400,
+      200
+     ]
+    },
+    {
+     "id": "e4",
+     "action": "add",
+     "marker_id": "m2",
+     "after": [
+      420,
+      200
+     ]
+    },
+    {
+     "id": "e5",
+     "action": "add",
+     "marker_id": "m3",
+     "after": [
+      440,
+      200
+     ]
+    },
+    {
+     "id": "e6",
+     "action": "move",
+     "marker_id": "s3",
+     "before": [
+      300,
+      300
+     ],
+     "after": [
+      300,
+      310
+     ]
+    }
+   ],
+   "counts": {
+    "start": 12,
+    "net_added": 3,
+    "net_removed": 2,
+    "current": 13
+   }
+  },
+  {
+   "name": "12 markers, 7 operations",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 250,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 275,
+     "y": 300
+    },
+    {
+     "id": "s3",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s4",
+     "x": 325,
+     "y": 300
+    },
+    {
+     "id": "s5",
+     "x": 350,
+     "y": 300
+    },
+    {
+     "id": "s6",
+     "x": 375,
+     "y": 300
+    },
+    {
+     "id": "s7",
+     "x": 400,
+     "y": 300
+    },
+    {
+     "id": "s8",
+     "x": 425,
+     "y": 300
+    },
+    {
+     "id": "s9",
+     "x": 450,
+     "y": 300
+    },
+    {
+     "id": "s10",
+     "x": 475,
+     "y": 300
+    },
+    {
+     "id": "s11",
+     "x": 500,
+     "y": 300
+    },
+    {
+     "id": "s12",
+     "x": 525,
+     "y": 300
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "remove",
+     "marker_id": "s1",
+     "before": [
+      250,
+      300
+     ]
+    },
+    {
+     "id": "e2",
+     "action": "remove",
+     "marker_id": "s2",
+     "before": [
+      275,
+      300
+     ]
+    },
+    {
+     "id": "e3",
+     "action": "add",
+     "marker_id": "m1",
+     "after": [
+      400,
+      200
+     ]
+    },
+    {
+     "id": "e4",
+     "action": "add",
+     "marker_id": "m2",
+     "after": [
+      420,
+      200
+     ]
+    },
+    {
+     "id": "e5",
+     "action": "add",
+     "marker_id": "m3",
+     "after": [
+      440,
+      200
+     ]
+    },
+    {
+     "id": "e6",
+     "action": "move",
+     "marker_id": "s3",
+     "before": [
+      300,
+      300
+     ],
+     "after": [
+      300,
+      310
+     ]
+    },
+    {
+     "id": "e7",
+     "action": "remove",
+     "marker_id": "m2",
+     "before": [
+      420,
+      200
+     ]
+    }
+   ],
+   "counts": {
+    "start": 12,
+    "net_added": 2,
+    "net_removed": 2,
+    "current": 12
+   }
+  },
+  {
+   "name": "data_model.md example",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 450,
+     "y": 350
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "move",
+     "marker_id": "s1",
+     "before": [
+      300,
+      300
+     ],
+     "after": [
+      305,
+      300
+     ]
+    },
+    {
+     "id": "e2",
+     "action": "remove",
+     "marker_id": "s2",
+     "before": [
+      450,
+      350
+     ]
+    },
+    {
+     "id": "e3",
+     "action": "add",
+     "marker_id": "m1",
+     "after": [
+      500,
+      280
+     ]
+    }
+   ],
+   "counts": {
+    "start": 2,
+    "net_added": 1,
+    "net_removed": 1,
+    "current": 2
+   },
+   "active": [
+    {
+     "id": "s1",
+     "x": 305,
+     "y": 300
+    },
+    {
+     "id": "m1",
+     "x": 500,
+     "y": 280
+    }
+   ]
+  },
+  {
+   "name": "empty review",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [],
+   "corrections": [],
+   "counts": {
+    "start": 0,
+    "net_added": 0,
+    "net_removed": 0,
+    "current": 0
+   },
+   "active": []
+  }
+ ],
+ "invalid": [
+  {
+   "name": "add outside the outline",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 450,
+     "y": 350
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "add",
+     "marker_id": "m1",
+     "after": [
+      10,
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "name": "move outside the outline",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 450,
+     "y": 350
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "move",
+     "marker_id": "s1",
+     "before": [
+      300,
+      300
+     ],
+     "after": [
+      10,
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "name": "remove twice",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 450,
+     "y": 350
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "remove",
+     "marker_id": "s1",
+     "before": [
+      300,
+      300
+     ]
+    },
+    {
+     "id": "e2",
+     "action": "remove",
+     "marker_id": "s1",
+     "before": [
+      300,
+      300
+     ]
+    }
+   ]
+  },
+  {
+   "name": "reuse a removed marker ID",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 450,
+     "y": 350
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "remove",
+     "marker_id": "s1",
+     "before": [
+      300,
+      300
+     ]
+    },
+    {
+     "id": "e2",
+     "action": "add",
+     "marker_id": "s1",
+     "after": [
+      300,
+      300
+     ]
+    }
+   ]
+  },
+  {
+   "name": "duplicate operation ID",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 450,
+     "y": 350
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e3",
+     "action": "add",
+     "marker_id": "m1",
+     "after": [
+      500,
+      280
+     ]
+    },
+    {
+     "id": "e3",
+     "action": "add",
+     "marker_id": "m2",
+     "after": [
+      400,
+      300
+     ]
+    }
+   ]
+  },
+  {
+   "name": "wrong before position",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 450,
+     "y": 350
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "move",
+     "marker_id": "s1",
+     "before": [
+      301,
+      300
+     ],
+     "after": [
+      310,
+      300
+     ]
+    }
+   ]
+  },
+  {
+   "name": "move without a destination",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 450,
+     "y": 350
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "move",
+     "marker_id": "s1",
+     "before": [
+      300,
+      300
+     ]
+    }
+   ]
+  },
+  {
+   "name": "add without a position",
+   "roi": {
+    "type": "ellipse",
+    "cx": 400,
+    "cy": 300,
+    "rx": 250,
+    "ry": 200,
+    "angle_deg": 0
+   },
+   "starting": [
+    {
+     "id": "s1",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "id": "s2",
+     "x": 450,
+     "y": 350
+    }
+   ],
+   "corrections": [
+    {
+     "id": "e1",
+     "action": "add",
+     "marker_id": "m1"
+    }
+   ]
+  }
+ ]
+}

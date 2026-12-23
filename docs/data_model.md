@@ -58,9 +58,13 @@ Keep job state and save state independent of these statuses. A failed job cannot
 - For a changed ROI or replacement run, preserve the previous branch and create a fresh draft with its own input snapshot. Never transfer corrections automatically across distinct inputs.
 - A simulation retains its source even if every suggested point is replaced manually. A fresh manual review starts empty and has no run ID.
 
+Confirming an outline saves a revision with status `unstarted`, the ROI snapshot and no source. Starting a manual count turns that revision into a `draft`. A simulation will start from the same point.
+
 ## Corrections and totals
 
 Apply ordered operations by stable ID. An addition creates a fresh ID. A move changes only its coordinates. A removal deactivates the referenced point. Undo and redo change which operations apply. Persist the applied sequence so reopening reproduces the same state. Starting a new edit after undo clears the redo branch.
+
+A save sends `keep` and `append`. The service keeps the first `keep` applied operations, appends the new ones, replays the result and rejects the whole save if any operation does not apply. Undo is a smaller `keep` with nothing to append. Redo appends the same operation again under its original ID. Undone operations are not stored, so redo is available only within the session that undid them.
 
 Let `S` be the starting marker IDs and `A` the active IDs after replay. Net additions are the IDs in `A` absent from `S`. Net removals are the IDs in `S` absent from `A`.
 

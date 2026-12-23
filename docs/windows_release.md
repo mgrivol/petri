@@ -36,12 +36,14 @@ Unzipping the resulting folder and launching the executable (or shortcut) should
 
 ## Files and updates
 
+`PETRI_DATA_DIR` overrides the folder that holds `workspace` and `cache`.
+
 Keep user data separate from the application folder so replacing the app folder does not wipe projects.
 
 | Location | Contents and policy |
 |---|---|
 | Application folder | Portable executable, bundled runtime, and static files. Replace the folder to update. |
-| `%LOCALAPPDATA%\Petri\workspace\` (or `$XDG_DATA_HOME/petri` on Linux) | Local SQLite database and managed originals. Preserved when replacing the app folder. |
+| `%LOCALAPPDATA%\Petri\workspace\` (or `$XDG_DATA_HOME/petri/workspace/` on Linux) | Local SQLite database and managed originals. Preserved when replacing the app folder. |
 | `%LOCALAPPDATA%\Petri\cache\` | Regenerable previews. Safe to clear at any time. |
 | `%LOCALAPPDATA%\Petri\logs\` | Bounded local diagnostics. |
 | User-selected export destination | Reports and structured exports. Explain write failures and avoid silent replacement. |

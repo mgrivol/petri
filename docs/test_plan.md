@@ -39,6 +39,16 @@ Use synthetic images and fixed marker sets for repeatable checks. Use representa
 | 12 MP | 1,000 | Comparison across builds |
 | 24 MP | 3,500 | Stress case |
 
+First measurements, 23 December 2026, Linux, headless Chrome, 1440 × 900 window, 1.2 MP synthetic plate, 95th percentile frame interval while zooming:
+
+| Markers | GPU rendering | Software rendering |
+|---:|---:|---:|
+| 0 | 17 ms | 22 ms |
+| 1,000 | 17 ms | 31 ms |
+| 3,500 | 24 ms | 45 ms |
+
+`frontend/e2e/performance.spec.ts` repeats this. It uses a smaller image than the table above, so the 12 MP and 24 MP cases remain to be measured.
+
 Record hardware, Windows build, browser version, device pixel ratio, viewport, image size and application commit. Measure time to first interaction, the 95th percentile of pan and zoom frame intervals, the 95th percentile of click-to-paint latency and memory before and after repeated five-image cycles. Use the same gestures and cycle count across builds.
 
 At the middle load, investigate frame intervals above 22 ms or edit latency above 50 ms. These exploratory values guide profiling. The laboratory workload and release thresholds remain [open](open_questions.md). Check marker drawing, hit testing and retained image buffers separately before changing the renderer.

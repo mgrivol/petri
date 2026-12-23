@@ -7,16 +7,16 @@ The sequence below prioritizes a working manual review on the target workstation
 ## M0. Check the main risks
 
 - [ ] Collect a few representative smartphone photographs. Record findings for [Q01, Q03 and Q04](open_questions.md#before-the-first-windows-trial).
-- [ ] Establish the Linux scaffold and locked dependencies.
+- [x] Establish the Linux scaffold and locked dependencies.
 - [ ] Build a minimal viewer with one asymmetric image, an adjustable ROI and a marker. Verify it runs cleanly on Linux and smoke-test launching on Windows 11.
-- [ ] Check basic rendering responsiveness with synthetic markers.
+- [x] Check basic rendering responsiveness with synthetic markers.
 
 **Exit criterion** · A known landmark stays aligned in the viewer. Record any unsupported routine image formats and the work needed before the pilot.
 
 ## M1. Complete a manual review
 
-- [ ] Import several photographs, retain their originals and open the active plate.
-- [ ] Implement ROI confirmation, manual markers, count breakdown, undo and redo.
+- [x] Import several photographs, retain their originals and open the active plate.
+- [x] Implement ROI confirmation, manual markers, count breakdown, undo and redo.
 - [ ] Add autosave, recovery, completed revisions, reviewed zero and unreviewable status.
 - [ ] Render an annotated PNG and print preview from a saved revision.
 

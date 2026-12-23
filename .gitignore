@@ -1,5 +1,21 @@
 datasets/
 
+# Python
 .venv/
-
 __pycache__/
+.pytest_cache/
+*.egg-info/
+
+# PyInstaller work files (its output goes to dist/, below)
+build/
+
+# Frontend
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Test output and local workspaces
+test-results/
+playwright-report/
+*.log
+.petri-dev/

@@ -4,23 +4,38 @@
 
 Linux is the primary development and testing environment. Windows 11 is the target runtime for the end user. Keep paths, line endings, and file handling portable during Linux development, and smoke-test a Windows 11 bundle when sharing a build.
 
-**Implementation status** · This guide proposes a source layout and command interface for the initial scaffold. The documentation package contains Markdown only. The commands below require the application modules, manifests, scripts and lockfiles described here.
+**Implementation status** · The scaffold, the review service and the manual review interface exist, and the commands below work on Linux. Simulation, reporting, the launcher and Windows packaging are not implemented. Nothing has been run on Windows yet.
 
-## Proposed repository layout
+## Repository layout
 
 | Path from `petri/` | Responsibility |
 |---|---|
 | `README.md` and `docs/` | Project index, specification and verification procedures |
 | `pyproject.toml` and `uv.lock` | Python project, dependencies, test and packaging tools |
-| `backend/src/petri/` | API, import, review rules, storage, fixtures, reporting and launcher |
+| `backend/src/petri/api/` | FastAPI application, routes, request and response schemas |
+| `backend/src/petri/domain/` | Geometry and correction replay. Pure, mirrored in TypeScript |
+| `backend/src/petri/storage/` | SQLite repository, numbered migrations and managed image files |
+| `backend/src/petri/imaging/` | Decoding, EXIF orientation and derived display images |
 | `backend/tests/` | Python unit, service, migration and recovery tests |
 | `frontend/` | Vite application, `package.json` and `package-lock.json` |
-| `frontend/src/` | Viewer, inspector, plate list, domain functions, generated API types and tests |
+| `frontend/src/domain/` | Outline, viewport and correction functions, without React or Konva |
+| `frontend/src/state/` | Project, review and view stores, and the autosave queue |
+| `frontend/src/features/` | Interface: projects, plates, viewer and inspector |
+| `frontend/src/api/` | Client and generated API types |
+| `frontend/e2e/` | Playwright workflows against the integrated application |
 | `tests/fixtures/` | Shared synthetic images and expected geometry, correction and export cases |
-| `tests/e2e/` | Playwright workflows against the integrated application |
-| `packaging/windows/` | PyInstaller spec and installation assets |
+| `packaging/windows/` | Planned: PyInstaller spec and installation assets |
 
 Keep workspaces, real photographs, exports, logs, virtual environments and build products out of version control. Resolve paths with platform APIs. Treat filenames as labels. Use generated IDs for storage.
+
+Planned siblings in `backend/src/petri/` are `simulation/`, `reporting/` and `launcher.py`.
+
+## Toolchain
+
+- [uv](https://docs.astral.sh/uv/) installs the Python version in `.python-version`.
+- Node.js 24 LTS, pinned in `.node-version`. Use a version manager such as [fnm](https://github.com/Schniz/fnm). The `npm` package in Ubuntu and Mint is built for Node 18, which is too old.
+- Google Chrome for the browser tests. Set `PETRI_BROWSER_CHANNEL` to use another installed browser, for example `msedge`.
+- No other system packages are required.
 
 ## Bootstrap contract
 
@@ -32,7 +47,7 @@ Keep workspaces, real photographs, exports, logs, virtual environments and build
 
 ## Intended developer commands
 
-After scaffolding, run these commands from the repository root. Initial dependency installation and browser provisioning can require internet access on the development machine.
+Run these commands from the repository root. Initial dependency installation and browser provisioning can require internet access on the development machine.
 
 ```bash
 uv sync --locked
@@ -50,6 +65,14 @@ npm --prefix frontend run dev -- --host 127.0.0.1
 ```
 
 Use the URL printed by Vite. Proxy `/api` to the loopback service on port 8000. Restrict any development origin exceptions to the development configuration. The [Windows package](windows_release.md) serves the production build directly.
+
+Development uses the same data directory as a normal run. Set `PETRI_DATA_DIR` to keep it separate; `.petri-dev/` is ignored by git:
+
+```bash
+PETRI_DATA_DIR=.petri-dev uv run --locked uvicorn petri.api:app --host 127.0.0.1 --port 8000 --reload
+```
+
+After changing a request or response schema, run `npm --prefix frontend run api:generate`. After changing the synthetic images, run `uv run python tests/fixtures/make_images.py`.
 
 ## Verification before merging
 
