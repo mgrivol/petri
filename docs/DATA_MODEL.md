@@ -1,6 +1,6 @@
 # Review data and export contracts
 
-[Petri](../README.md) / `petri/docs/DATA_MODEL.md`
+[petri](../README.md) / `petri/docs/DATA_MODEL.md`
 
 This document defines the meaning of a review. The field names, example schema and storage layout are proposed. Keep these rules consistent across the browser, API, database and reports.
 

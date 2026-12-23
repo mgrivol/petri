@@ -1,6 +1,6 @@
 # Product requirements
 
-[Petri](../README.md) / `petri/docs/REQUIREMENTS.md`
+[petri](../README.md) / `petri/docs/REQUIREMENTS.md`
 
 ## Confirmed constraints
 

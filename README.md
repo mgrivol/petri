@@ -1,12 +1,12 @@
-# Petri
+# petri
 
-Petri is a local web application for reviewing microbial colony counts in photographs of Petri dishes. A researcher selects the dish, marks points on the image, checks the count and exports a report. The photograph stays on the workstation.
+`petri` is a tool for microbial colony counting from Petri dishes photographs. It sits in between a fully automatic program and a manual image labeling software, as local web application for reviewing microbial colony counts in photographs of Petri dishes. A researcher selects the dish, marks points on the image, checks the count and exports a report. The photograph stays on the workstation.
 
 **Project status** · Design baseline, 23 December 2026. The first milestone covers manual review and simulated results on Windows 11. A real detector requires separate evaluation.
 
 ## Intended workflow
 
-A typical session covers about five smartphone photographs. Researchers should be able to work offline, close Petri and resume their saved reviews later.
+A typical session covers about five smartphone photographs. Researchers should be able to work offline, close `petri` and resume their saved reviews later.
 
 1. Import photographs and identify each plate.
 2. Fit a circle to the dish. Adjust it to an ellipse when the view is oblique.
@@ -22,19 +22,19 @@ The repository root is `petri/`. This index belongs at `petri/README.md`. All li
 
 | Repository location | Use it to |
 |---|---|
-| [petri/docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Check scope, priorities and acceptance requirements. |
-| [petri/docs/WORKFLOW.md](docs/WORKFLOW.md) | Walk through the proposed researcher interface and recovery actions. |
-| [petri/docs/TECH_STACK.md](docs/TECH_STACK.md) | Understand the architecture, technology choices and service boundaries. |
-| [petri/docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Implement coordinates, revisions, corrections and consistent exports. |
-| [petri/docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Set up the Linux development workflow and cross-platform checks. |
-| [petri/docs/WINDOWS_RELEASE.md](docs/WINDOWS_RELEASE.md) | Package or run Petri on Windows 11 and do a quick smoke check. |
-| [petri/docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Trace requirements to tests and run the pilot. |
-| [petri/docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | Identify pending decisions, evidence needed and working assumptions. |
-| [petri/docs/ROADMAP.md](docs/ROADMAP.md) | Plan implementation in independently testable milestones. |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Check scope, priorities and acceptance requirements. |
+| [docs/WORKFLOW.md](docs/WORKFLOW.md) | Walk through the proposed researcher interface and recovery actions. |
+| [docs/TECH_STACK.md](docs/TECH_STACK.md) | Understand the architecture, technology choices and service boundaries. |
+| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Implement coordinates, revisions, corrections and consistent exports. |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Set up the Linux development workflow and cross-platform checks. |
+| [docs/WINDOWS_RELEASE.md](docs/WINDOWS_RELEASE.md) | Package or run Petri on Windows 11 and do a quick smoke check. |
+| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Trace requirements to tests and run the pilot. |
+| [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | Identify pending decisions, evidence needed and working assumptions. |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Plan implementation in independently testable milestones. |
 
 ## Development and delivery
 
-Develop and test primarily on Linux. The end user runs Petri on Windows 11 in any modern desktop browser (Edge, Chrome, or Firefox). Delivery can be a simple portable Windows bundle with a launcher shortcut (or a local checkout if convenient)—no formal installer, code signing, or locked-down OS configuration is required. Routine use should work locally without needing an internet connection.
+Develop and test primarily on Linux. The end user runs `petri` on Windows 11 in any modern desktop browser (Edge, Chrome, or Firefox). Delivery can be a simple portable Windows bundle with a launcher shortcut (or a local checkout if convenient)—no formal installer, code signing, or locked-down OS configuration is required. Routine use should work locally without needing an internet connection.
 
 The planned stack is React, TypeScript and React-Konva in the browser, with Python, FastAPI, Pillow and SQLite on the same computer. The service delivers the compiled interface and API from one loopback address.
 

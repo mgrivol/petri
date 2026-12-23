@@ -1,6 +1,6 @@
 # Technology stack and architecture
 
-[Petri](../README.md) / `petri/docs/TECH_STACK.md`
+[petri](../README.md) / `petri/docs/TECH_STACK.md`
 
 ## Architecture decision
 

@@ -1,6 +1,6 @@
 # Windows packaging and release
 
-[Petri](../README.md) / `petri/docs/WINDOWS_RELEASE.md`
+[petri](../README.md) / `petri/docs/WINDOWS_RELEASE.md`
 
 **Target** · Windows 11 using the user's default modern browser (Edge, Chrome, or Firefox). Because Petri is a lightweight project rather than an enterprise product, it does not require a formal installer, code signing, administrator privileges, or locked-down OS configurations. A portable folder bundle with a launcher shortcut (or running directly with Python/uv if already installed) is sufficient.
 

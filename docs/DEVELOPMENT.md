@@ -1,6 +1,6 @@
 # Linux development
 
-[Petri](../README.md) / `petri/docs/DEVELOPMENT.md`
+[petri](../README.md) / `petri/docs/DEVELOPMENT.md`
 
 Linux is the primary development and testing environment. Windows 11 is the target runtime for the end user. Keep paths, line endings, and file handling portable during Linux development, and smoke-test a Windows 11 bundle when sharing a build.
 

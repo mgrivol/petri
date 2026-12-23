@@ -1,6 +1,6 @@
 # Verification and pilot plan
 
-[Petri](../README.md) / `petri/docs/TEST_PLAN.md`
+[petri](../README.md) / `petri/docs/TEST_PLAN.md`
 
 These cases define how to verify the [requirements](REQUIREMENTS.md). The checks are planned. Simulated results exercise the review workflow and provide no evidence of detection accuracy.
 

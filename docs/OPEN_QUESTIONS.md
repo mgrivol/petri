@@ -1,6 +1,6 @@
 # Open questions and decisions
 
-[Petri](../README.md) / `petri/docs/OPEN_QUESTIONS.md`
+[petri](../README.md) / `petri/docs/OPEN_QUESTIONS.md`
 
 Questions Q01 through Q13 track project assumptions and decisions. Open items have a working assumption so development can continue. Closed items are recorded in the decision log below.
 

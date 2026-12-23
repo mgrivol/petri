@@ -1,6 +1,6 @@
 # Researcher workflow
 
-[Petri](../README.md) / `petri/docs/WORKFLOW.md`
+[petri](../README.md) / `petri/docs/WORKFLOW.md`
 
 This is the intended review workflow. Control names are proposed. The initial trial should establish whether a new user can complete a review without memorizing shortcuts.
 

@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-[Petri](../README.md) / `petri/docs/ROADMAP.md`
+[petri](../README.md) / `petri/docs/ROADMAP.md`
 
 The sequence below prioritizes a working manual review on the target workstation. Each milestone ends with an observable result. Dates and staffing remain unassigned.
 
