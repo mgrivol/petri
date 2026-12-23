@@ -20,7 +20,7 @@ The sequence below prioritizes a working manual review on the target workstation
 - [ ] Add autosave, recovery, completed revisions, reviewed zero and unreviewable status.
 - [ ] Render an annotated PNG and print preview from a saved revision.
 
-**Exit criterion** · A researcher can finish a manual count, restart Petri and reproduce the annotated result without any processing module.
+**Exit criterion** · A researcher can finish a manual count, restart `petri` and reproduce the annotated result without any processing module.
 
 ## M2. Verify corrections and reporting
 

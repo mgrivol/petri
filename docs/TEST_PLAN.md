@@ -10,7 +10,7 @@ Use synthetic images and fixed marker sets for repeatable checks. Use representa
 
 | Case | Requirements | Exercise | Pass condition |
 |---|---|---|---|
-| T01 | FR-01, NFR-01 | Launch Petri on Windows 11 (and Linux in dev), launch a second time, close the browser tab, relaunch and exit. Repeat with a port collision. | One verified instance opens with all assets available locally. No unrelated service is opened and exit stops the local process cleanly. |
+| T01 | FR-01, NFR-01 | Launch `petri` on Windows 11 (and Linux in dev), launch a second time, close the browser tab, relaunch and exit. Repeat with a port collision. | One verified instance opens with all assets available locally. No unrelated service is opened and exit stops the local process cleanly. |
 | T02 | FR-02, FR-05 | Import five valid files with two matching filenames. Include a corrupt file and an unsupported file in the same batch. Edit labels and notes, then reopen. | Five independent records survive. Errors identify individual files. A sixth valid image can be added. |
 | T03 | FR-03, NFR-02 | Open asymmetric fixtures for all eight EXIF orientations, plus absent orientation. Add markers at known landmarks. Reopen and export. | Original digests match, canonical dimensions are correct and every landmark is within one canonical pixel. |
 | T04 | FR-04, FR-06, NFR-02 | Pan, zoom, fit, reset, filter, resize and rotate repeatedly. Test a zero radius, a partly clipped ellipse and points on both sides of its boundary. | Filters affect only the photograph in the viewer. Geometry stays aligned. No accumulated scaling. Boundary points count. Invalid edits preserve prior state. |
@@ -21,7 +21,7 @@ Use synthetic images and fixed marker sets for repeatable checks. Use representa
 | T09 | FR-16, FR-17, NFR-07 | Export the [matching example](DATA_MODEL.md#matching-example-records) after zooming into a corner and hiding overlays. Replay JSON and compare the PNG, print preview, PDF and CSV. | IDs, statuses, sources and totals agree. Print and PNG show the whole annotated image. Verify both marker centers. Zero and missing values remain distinct. |
 | T10 | NFR-04, NFR-05 | Run the pilot task below on light and dark photographs. | The user completes the task unaided. Controls remain legible, keyboard focus visible and markers distinguishable by shape. |
 | T11 | NFR-06 | Optional: run the performance experiment below if slowdowns appear. | Record measurements informally and investigate noticeable lag. |
-| T12 | FR-15, NFR-03, NFR-07 | Back up, migrate and restore a disposable project. Repeat with a missing or modified original. | Restored reviews reproduce the original results. Petri identifies the broken reference and prevents a misleading export. |
+| T12 | FR-15, NFR-03, NFR-07 | Back up, migrate and restore a disposable project. Repeat with a missing or modified original. | Restored reviews reproduce the original results. `petri` identifies the broken reference and prevents a misleading export. |
 | T13 | FR-01, FR-02, NFR-01 | Inspect the listener, test rejected foreign origins and invalid workspace IDs, and submit a state change without its session token. | Service binds only to loopback. Invalid requests make no changes and expose no local files. |
 
 ## Test layers

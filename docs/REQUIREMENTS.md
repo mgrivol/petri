@@ -22,7 +22,7 @@ The following requirements define acceptance for the first milestone. The workin
 
 | ID | Required behavior |
 |---|---|
-| FR-01 | Start easily on Windows 11 (e.g., via a shortcut or simple launcher) and open the user's browser when Petri is ready. Provide a visible exit action and handle repeated launches safely. |
+| FR-01 | Start easily on Windows 11 (e.g., via a shortcut or simple launcher) and open the user's browser when `petri` is ready. Provide a visible exit action and handle repeated launches safely. |
 | FR-02 | Create or reopen a local project. Import one or more JPEG or PNG files by picker or drop. Show each filename, review state and active selection. Explain failures per file and retain successful imports. |
 | FR-03 | Preserve the original bytes and record their SHA-256 digest. Apply EXIF orientation once, including reflection. Align the preview, saved points, processing input and export. |
 | FR-04 | Provide cursor-centered zoom, pan, fit, 1:1 and reset. Label brightness and contrast **Display only**. Changing the view must leave image data and counts unchanged. |

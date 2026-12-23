@@ -16,15 +16,15 @@ Allow the side panels to collapse. Keep the active plate, count, source, tool an
 
 ## Review a plate
 
-1. **Open a project.** Launch Petri (e.g., from a Windows shortcut or local launcher). Create a project or reopen one. Select photographs or drop them into the plate list. A failed import identifies the file and leaves the others available.
+1. **Open a project.** Launch `petri` (e.g., from a Windows shortcut or local launcher). Create a project or reopen one. Select photographs or drop them into the plate list. A failed import identifies the file and leaves the others available.
 2. **Inspect the photograph.** Select a plate. Check orientation, fit the image and zoom around the pointer. Use **Display only** controls for brightness and contrast. Add an identifier or notes if useful.
 3. **Fit the dish.** Move the circle and resize it. If perspective makes the dish appear oval, adjust the two axes and rotate the ellipse. Use **Reset to circle** to restore equal radii. Confirm the outline.
 4. **Choose a starting point.** Choose **Count manually** for an empty review. Use **Run simulation** only to test the interface. Review the proposed result before opening it. An empty simulation still requires a review decision.
 5. **Correct markers.** Select **Add**, **Move** or **Remove**. Check the overlay against the photograph. A marker counts once when its center falls inside or on the boundary. An invalid move restores the prior position. Undo reverses the last committed correction.
 6. **Complete the review.** Check the source and total. Choose **Complete review** and wait for save confirmation. Explicitly confirm an empty review to report zero. If the image cannot be assessed, choose **Mark unreviewable** and optionally record why.
-7. **Export.** Check the plate label and revision. Print or save the report as PDF, save an annotated PNG, or select plates for CSV and JSON export. Repeat for the remaining plates. Use **Exit Petri** to finish.
+7. **Export.** Check the plate label and revision. Print or save the report as PDF, save an annotated PNG, or select plates for CSV and JSON export. Repeat for the remaining plates. Use **Exit `petri`** to finish.
 
-A researcher may inspect the image or switch plates between steps. Petri must protect pending work before switching. A changed outline starts a fresh review after confirmation. Explain this consequence before applying the change and keep the previous review accessible.
+A researcher may inspect the image or switch plates between steps. `petri` must protect pending work before switching. A changed outline starts a fresh review after confirmation. Explain this consequence before applying the change and keep the previous review accessible.
 
 ## Reading the count
 

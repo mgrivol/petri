@@ -2,7 +2,7 @@
 
 [petri](../README.md) / `petri/docs/WINDOWS_RELEASE.md`
 
-**Target** · Windows 11 using the user's default modern browser (Edge, Chrome, or Firefox). Because Petri is a lightweight project rather than an enterprise product, it does not require a formal installer, code signing, administrator privileges, or locked-down OS configurations. A portable folder bundle with a launcher shortcut (or running directly with Python/uv if already installed) is sufficient.
+**Target** · Windows 11 using the user's default modern browser (Edge, Chrome, or Firefox). Because `petri` is a lightweight project rather than an enterprise product, it does not require a formal installer, code signing, administrator privileges, or locked-down OS configurations. A portable folder bundle with a launcher shortcut (or running directly with Python/uv if already installed) is sufficient.
 
 ## Build on Windows
 
@@ -28,11 +28,11 @@ Unzipping the resulting folder and launching the executable (or shortcut) should
 
 ## Startup and shutdown
 
-1. Resolve the current user’s data directory (or a configured local folder). If another Petri instance is already running for that user, reopen it after verifying it is Petri.
+1. Resolve the current user’s data directory (or a configured local folder). If another `petri` instance is already running for that user, reopen it after verifying it is `petri`.
 2. Bind the service to `127.0.0.1` on an available port (falling back to another port on collision) and open the URL in the user's default browser.
 3. Verify database availability, schema compatibility, and static asset readiness before opening the browser. Show a readable error and local log path if startup fails.
 4. Serve compiled assets and `/api` from one loopback origin. Bundle frontend assets so routine use works offline without external requests. Validate origin/session token for state-changing requests and restrict file operations to managed IDs.
-5. Keep the service alive if the browser tab is closed accidentally. On **Exit Petri**, flush pending changes, stop active jobs, and exit cleanly.
+5. Keep the service alive if the browser tab is closed accidentally. On **Exit `petri`**, flush pending changes, stop active jobs, and exit cleanly.
 
 ## Files and updates
 
@@ -57,9 +57,9 @@ Prefer a normal local folder (rather than a cloud-synced drive) for the active S
 
 Before sharing a Windows build, run a quick sanity check on Windows 11:
 
-- [ ] Launch the portable bundle and verify Petri opens in the default browser without requiring an internet connection.
-- [ ] Verify repeated launch, closing and reopening the browser tab, and **Exit Petri** stopping the background service.
-- [ ] Import a few images (including a path with spaces or non-ASCII characters), complete a review, restart Petri, and confirm the review persists.
+- [ ] Launch the portable bundle and verify `petri` opens in the default browser without requiring an internet connection.
+- [ ] Verify repeated launch, closing and reopening the browser tab, and **Exit `petri`** stopping the background service.
+- [ ] Import a few images (including a path with spaces or non-ASCII characters), complete a review, restart `petri`, and confirm the review persists.
 - [ ] Export annotated PNG, JSON, CSV, and check browser print / Save as PDF.
 - [ ] Confirm that replacing the app folder preserves existing workspace data.
 
