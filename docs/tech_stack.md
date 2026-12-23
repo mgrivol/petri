@@ -1,6 +1,6 @@
 # Technology stack and architecture
 
-[petri](../README.md) / `petri/docs/TECH_STACK.md`
+[petri](../README.md) / `petri/docs/tech_stack.md`
 
 ## Architecture decision
 
@@ -41,7 +41,7 @@ flowchart TD
     Export -->|Read image| Images
 ```
 
-The diagram shows module dependencies within one installation. The browser exchanges opaque IDs with the API. Only the service resolves file paths. The [data model](DATA_MODEL.md) defines the shared coordinate and revision conventions.
+The diagram shows module dependencies within one installation. The browser exchanges opaque IDs with the API. Only the service resolves file paths. The [data model](data_model.md) defines the shared coordinate and revision conventions.
 
 ### Browser state
 
@@ -57,7 +57,7 @@ Use a viewport-sized stage with three logical layers for the background, marker 
 
 During resize, preview the change through the [Konva Transformer](https://konvajs.org/api/Konva.Transformer.html). Disable flips. On completion, multiply the radii by the node scales once, reset both scales to one and validate the final geometry. A cancelled gesture restores its starting geometry.
 
-Start with individual marker nodes. If the [performance experiment](TEST_PLAN.md#performance-experiment) shows drawing or picking is limiting, compare batched drawing and a spatial index while retaining standard nodes for the active marker and ROI. Keep the same domain tests.
+Start with individual marker nodes. If the [performance experiment](test_plan.md#performance-experiment) shows drawing or picking is limiting, compare batched drawing and a spatial index while retaining standard nodes for the active marker and ROI. Keep the same domain tests.
 
 ### Service operations
 
@@ -82,4 +82,4 @@ Poll queued and running jobs. Show `cancel_requested` while cancellation is pend
 
 The future processing module has the same boundary. Keep expensive work away from the HTTP event loop and define cancellation and cleanup before enabling it. A process manager, plugin registry and dedicated worker service are unnecessary for the fixture milestone.
 
-[Linux development](DEVELOPMENT.md) · [Windows packaging](WINDOWS_RELEASE.md) · [Implementation sequence](ROADMAP.md)
+[Linux development](development.md) · [Windows packaging](windows_release.md) · [Implementation sequence](roadmap.md)

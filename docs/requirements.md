@@ -1,6 +1,6 @@
 # Product requirements
 
-[petri](../README.md) / `petri/docs/REQUIREMENTS.md`
+[petri](../README.md) / `petri/docs/requirements.md`
 
 ## Confirmed constraints
 
@@ -16,7 +16,7 @@
 
 ## Interface milestone
 
-The following requirements define acceptance for the first milestone. The working assumptions are one photograph per plate, one region of interest (ROI) per review and JPEG/PNG input. [Open decisions](OPEN_QUESTIONS.md) identify what could change after inspecting real files.
+The following requirements define acceptance for the first milestone. The working assumptions are one photograph per plate, one region of interest (ROI) per review and JPEG/PNG input. [Open decisions](open_questions.md) identify what could change after inspecting real files.
 
 ### Open and inspect
 
@@ -77,4 +77,4 @@ The following requirements define acceptance for the first milestone. The workin
 | Deferred | Density, concentration, count cutoffs, sector estimates, categories, calibrated measurements and multiple dishes per photograph require separate requirements. |
 | Outside this milestone | Detector development and validation, high-volume queues, shared servers, user accounts, regulatory workflows and a plugin system. |
 
-See the [test plan](TEST_PLAN.md) for acceptance cases and the [review workflow](WORKFLOW.md) for user interactions.
+See the [test plan](test_plan.md) for acceptance cases and the [review workflow](workflow.md) for user interactions.

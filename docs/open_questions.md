@@ -1,6 +1,6 @@
 # Open questions and decisions
 
-[petri](../README.md) / `petri/docs/OPEN_QUESTIONS.md`
+[petri](../README.md) / `petri/docs/open_questions.md`
 
 Questions Q01 through Q13 track project assumptions and decisions. Open items have a working assumption so development can continue. Closed items are recorded in the decision log below.
 
@@ -31,11 +31,11 @@ Questions Q01 through Q13 track project assumptions and decisions. Open items ha
 
 ## How to close an item
 
-Record the question ID, date, decision, responsible person and evidence. Update the affected [requirement](REQUIREMENTS.md), [test case](TEST_PLAN.md) and any changed data or deployment contract in the same change. Move closed items to the log below.
+Record the question ID, date, decision, responsible person and evidence. Update the affected [requirement](requirements.md), [test case](test_plan.md) and any changed data or deployment contract in the same change. Move closed items to the log below.
 
 ## Decision log
 
 | ID | Date | Decision | Evidence | Affected documents |
 |---|---|---|---|---|
-| Q00 | 2026-12-23 | Develop on Linux and deliver a local web application to run on Windows 11. | Project platform and audience constraints | [Development](DEVELOPMENT.md), [Windows release](WINDOWS_RELEASE.md) |
-| Q02, Q08, Q09 | 2026-12-23 | Relax Windows OS constraints: no locked OS/browser configurations, hardware inventory, admin/standard-user split, formal installer, code signing, or enterprise backup/retention policy. Use a simple portable Windows 11 bundle (or local run) with any modern browser and local user-folder storage. | Project is a lightweight/toy project rather than an enterprise deployment. | [Requirements](REQUIREMENTS.md), [Windows release](WINDOWS_RELEASE.md), [Development](DEVELOPMENT.md), [Test plan](TEST_PLAN.md), [Roadmap](ROADMAP.md), [Tech stack](TECH_STACK.md) |
+| Q00 | 2026-12-23 | Develop on Linux and deliver a local web application to run on Windows 11. | Project platform and audience constraints | [Development](development.md), [Windows release](windows_release.md) |
+| Q02, Q08, Q09 | 2026-12-23 | Relax Windows OS constraints: no locked OS/browser configurations, hardware inventory, admin/standard-user split, formal installer, code signing, or enterprise backup/retention policy. Use a simple portable Windows 11 bundle (or local run) with any modern browser and local user-folder storage. | Project is a lightweight/toy project rather than an enterprise deployment. | [Requirements](requirements.md), [Windows release](windows_release.md), [Development](development.md), [Test plan](test_plan.md), [Roadmap](roadmap.md), [Tech stack](tech_stack.md) |

@@ -1,6 +1,6 @@
 # Review data and export contracts
 
-[petri](../README.md) / `petri/docs/DATA_MODEL.md`
+[petri](../README.md) / `petri/docs/data_model.md`
 
 This document defines the meaning of a review. The field names, example schema and storage layout are proposed. Keep these rules consistent across the browser, API, database and reports.
 
@@ -77,7 +77,7 @@ Removing a manual addition reduces `net_added`. Moving a suggestion preserves it
 2. In one transaction, recognize an identical retry before checking the expected sequence. Return the earlier receipt for an already committed request. Reject reused IDs with different content. Reject stale writes without changing the saved state.
 3. Validate operations, write changes and advance the sequence together. Acknowledge only after commit. A late acknowledgement cannot mark a newer pending edit as saved.
 4. On conflict, retain the local changes and offer reload or a separate recovered draft. On disk failure, retain pending work and offer retry. After abrupt termination, restore the latest complete commit.
-5. Use local SQLite with write-ahead logging. Stage managed files before registering references. Detect missing originals on reopen. Keep workspace migrations and export schema versions independent. See [Windows backup and restore](WINDOWS_RELEASE.md#backup-and-restore).
+5. Use local SQLite with write-ahead logging. Stage managed files before registering references. Detect missing originals on reopen. Keep workspace migrations and export schema versions independent. See [Windows backup and restore](windows_release.md#backup-and-restore).
 
 ## Export rules
 
@@ -151,4 +151,4 @@ p3,Plate 03,r4,1,unreviewable,,,,,,,
 
 Replay must yield `s1` at `(305, 300)` and `m1` at `(500, 280)`. Compare IDs and positions as well as counts. A check of the total alone would miss the replacement of `s2`.
 
-[Service operations](TECH_STACK.md#service-operations) · [Acceptance checks](TEST_PLAN.md)
+[Service operations](tech_stack.md#service-operations) · [Acceptance checks](test_plan.md)

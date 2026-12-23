@@ -1,6 +1,6 @@
 # Windows packaging and release
 
-[petri](../README.md) / `petri/docs/WINDOWS_RELEASE.md`
+[petri](../README.md) / `petri/docs/windows_release.md`
 
 **Target** · Windows 11 using the user's default modern browser (Edge, Chrome, or Firefox). Because `petri` is a lightweight project rather than an enterprise product, it does not require a formal installer, code signing, administrator privileges, or locked-down OS configurations. A portable folder bundle with a launcher shortcut (or running directly with Python/uv if already installed) is sufficient.
 
@@ -15,7 +15,7 @@ The recommended lightweight packaging option is a PyInstaller one-folder bundle 
 3. Include `frontend/dist/`, icons, fonts, migrations, and fixture resources in the packaging spec. Resolve bundled assets relative to the package as described in [PyInstaller runtime information](https://pyinstaller.org/en/stable/runtime-information.html).
 4. Package the launcher and local service into a portable folder (optionally with a simple shortcut or `.bat` launcher).
 
-The following PowerShell commands illustrate the proposed [build layout](DEVELOPMENT.md) once the scaffold exists:
+The following PowerShell commands illustrate the proposed [build layout](development.md) once the scaffold exists:
 
 ```powershell
 uv sync --locked

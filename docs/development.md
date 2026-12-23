@@ -1,6 +1,6 @@
 # Linux development
 
-[petri](../README.md) / `petri/docs/DEVELOPMENT.md`
+[petri](../README.md) / `petri/docs/development.md`
 
 Linux is the primary development and testing environment. Windows 11 is the target runtime for the end user. Keep paths, line endings, and file handling portable during Linux development, and smoke-test a Windows 11 bundle when sharing a build.
 
@@ -49,7 +49,7 @@ uv run --locked uvicorn petri.api:app --host 127.0.0.1 --port 8000 --reload
 npm --prefix frontend run dev -- --host 127.0.0.1
 ```
 
-Use the URL printed by Vite. Proxy `/api` to the loopback service on port 8000. Restrict any development origin exceptions to the development configuration. The [Windows package](WINDOWS_RELEASE.md) serves the production build directly.
+Use the URL printed by Vite. Proxy `/api` to the loopback service on port 8000. Restrict any development origin exceptions to the development configuration. The [Windows package](windows_release.md) serves the production build directly.
 
 ## Verification before merging
 
@@ -67,7 +67,7 @@ Configure the end-to-end script to start an isolated service with the compiled f
 | When | Linux | Windows 11 |
 |---|---|---|
 | Each change | Python and TypeScript tests, schema drift, production build and browser workflow | Not required |
-| Sharing a build | Run the full test suite from locked dependencies | Package the bundle and run the [Windows 11 smoke-test checklist](WINDOWS_RELEASE.md#windows-11-smoke-test-checklist) |
+| Sharing a build | Run the full test suite from locked dependencies | Package the bundle and run the [Windows 11 smoke-test checklist](windows_release.md#windows-11-smoke-test-checklist) |
 
 ### Cross-platform hygiene
 

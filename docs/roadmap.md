@@ -1,12 +1,12 @@
 # Implementation roadmap
 
-[petri](../README.md) / `petri/docs/ROADMAP.md`
+[petri](../README.md) / `petri/docs/roadmap.md`
 
 The sequence below prioritizes a working manual review on the target workstation. Each milestone ends with an observable result. Dates and staffing remain unassigned.
 
 ## M0. Check the main risks
 
-- [ ] Collect a few representative smartphone photographs. Record findings for [Q01, Q03 and Q04](OPEN_QUESTIONS.md#before-the-first-windows-trial).
+- [ ] Collect a few representative smartphone photographs. Record findings for [Q01, Q03 and Q04](open_questions.md#before-the-first-windows-trial).
 - [ ] Establish the Linux scaffold and locked dependencies.
 - [ ] Build a minimal viewer with one asymmetric image, an adjustable ROI and a marker. Verify it runs cleanly on Linux and smoke-test launching on Windows 11.
 - [ ] Check basic rendering responsiveness with synthetic markers.
@@ -29,12 +29,12 @@ The sequence below prioritizes a working manual review on the target workstation
 - [ ] Complete versioned JSON, multi-plate CSV and simulation labeling across outputs.
 - [ ] Exercise interrupted writes, duplicate requests, changed ROIs and corrections to completed reviews.
 
-**Exit criterion** · The [example review](DATA_MODEL.md#matching-example-records) replays to the expected marker IDs and coordinates. The print view, PNG, JSON and CSV agree. An old job cannot alter a newer review.
+**Exit criterion** · The [example review](data_model.md#matching-example-records) replays to the expected marker IDs and coordinates. The print view, PNG, JSON and CSV agree. An old job cannot alter a newer review.
 
 ## M3. Package and try on Windows 11
 
-- [ ] Resolve open usability/reporting questions ([Q05, Q06, Q07, Q10](OPEN_QUESTIONS.md#before-pilot-sign-off)) or accept working assumptions.
-- [ ] Package a portable Windows 11 bundle and complete the [Windows 11 smoke-test checklist](WINDOWS_RELEASE.md#windows-11-smoke-test-checklist) along with the [acceptance cases](TEST_PLAN.md#acceptance-cases).
+- [ ] Resolve open usability/reporting questions ([Q05, Q06, Q07, Q10](open_questions.md#before-pilot-sign-off)) or accept working assumptions.
+- [ ] Package a portable Windows 11 bundle and complete the [Windows 11 smoke-test checklist](windows_release.md#windows-11-smoke-test-checklist) along with the [acceptance cases](test_plan.md#acceptance-cases).
 - [ ] Try a five-image session on Windows 11. Note usability issues, any noticeable lag and export compatibility.
 - [ ] Fix blocking defects and recheck on Windows 11.
 
@@ -42,4 +42,4 @@ The sequence below prioritizes a working manual review on the target workstation
 
 ## After the pilot
 
-Review [Q11 through Q13](OPEN_QUESTIONS.md#separate-scope-decisions) against observed needs. Keep real detection as an independently evaluated project. Preserve the manual route and deterministic interface tests when integrating any future processing module.
+Review [Q11 through Q13](open_questions.md#separate-scope-decisions) against observed needs. Keep real detection as an independently evaluated project. Preserve the manual route and deterministic interface tests when integrating any future processing module.

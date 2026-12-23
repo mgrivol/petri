@@ -22,15 +22,15 @@ The repository root is `petri/`. This index belongs at `petri/README.md`. All li
 
 | Repository location | Use it to |
 |---|---|
-| [petri/docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Check scope, priorities and acceptance requirements. |
-| [petri/docs/WORKFLOW.md](docs/WORKFLOW.md) | Walk through the proposed researcher interface and recovery actions. |
-| [petri/docs/TECH_STACK.md](docs/TECH_STACK.md) | Understand the architecture, technology choices and service boundaries. |
-| [petri/docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Implement coordinates, revisions, corrections and consistent exports. |
-| [petri/docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Set up the Linux development workflow and cross-platform checks. |
-| [petri/docs/WINDOWS_RELEASE.md](docs/WINDOWS_RELEASE.md) | Package or run `petri` on Windows 11 and do a quick smoke check. |
-| [petri/docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Trace requirements to tests and run the pilot. |
-| [petri/docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | Identify pending decisions, evidence needed and working assumptions. |
-| [petri/docs/ROADMAP.md](docs/ROADMAP.md) | Plan implementation in independently testable milestones. |
+| [petri/docs/requirements.md](docs/requirements.md) | Check scope, priorities and acceptance requirements. |
+| [petri/docs/workflow.md](docs/workflow.md) | Walk through the proposed researcher interface and recovery actions. |
+| [petri/docs/tech_stack.md](docs/tech_stack.md) | Understand the architecture, technology choices and service boundaries. |
+| [petri/docs/data_model.md](docs/data_model.md) | Implement coordinates, revisions, corrections and consistent exports. |
+| [petri/docs/development.md](docs/development.md) | Set up the Linux development workflow and cross-platform checks. |
+| [petri/docs/windows_release.md](docs/windows_release.md) | Package or run `petri` on Windows 11 and do a quick smoke check. |
+| [petri/docs/test_plan.md](docs/test_plan.md) | Trace requirements to tests and run the pilot. |
+| [petri/docs/open_questions.md](docs/open_questions.md) | Identify pending decisions, evidence needed and working assumptions. |
+| [petri/docs/roadmap.md](docs/roadmap.md) | Plan implementation in independently testable milestones. |
 
 ## Development and delivery
 

@@ -1,6 +1,6 @@
 # Researcher workflow
 
-[petri](../README.md) / `petri/docs/WORKFLOW.md`
+[petri](../README.md) / `petri/docs/workflow.md`
 
 This is the intended review workflow. Control names are proposed. The initial trial should establish whether a new user can complete a review without memorizing shortcuts.
 
@@ -63,4 +63,4 @@ Release temporary modes on key release or loss of focus. Restore the previous ov
 | Tab closes or the PC restarts | Relaunch and reopen the project. Show the last committed state and flag interrupted jobs. |
 | Completed count needs correction | Start a new draft from the saved result. Keep the earlier report available under its original revision. |
 
-[Count and revision rules](DATA_MODEL.md) · [Pilot checks](TEST_PLAN.md)
+[Count and revision rules](data_model.md) · [Pilot checks](test_plan.md)
