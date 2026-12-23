@@ -11,6 +11,7 @@ Linux is the primary development and testing environment. Windows 11 is the targ
 | Path from `petri/` | Responsibility |
 |---|---|
 | `README.md` and `docs/` | Project index, specification and verification procedures |
+| `dev.sh` | Starts both development servers |
 | `pyproject.toml` and `uv.lock` | Python project, dependencies, test and packaging tools |
 | `backend/src/petri/api/` | FastAPI application, routes, request and response schemas |
 | `backend/src/petri/domain/` | Geometry and correction replay. Pure, mirrored in TypeScript |
@@ -54,7 +55,13 @@ uv sync --locked
 npm --prefix frontend ci
 ```
 
-Use separate terminals for the development service and the live-reloading interface.
+Start the development service and the live-reloading interface together. The script prints the URL to open, and Ctrl+C stops both.
+
+```bash
+./dev.sh
+```
+
+Set `PETRI_API_PORT` or `PETRI_WEB_PORT` if port 8000 or 5173 is taken. To run the two servers in separate terminals instead:
 
 ```bash
 uv run --locked uvicorn petri.api:app --host 127.0.0.1 --port 8000 --reload
@@ -69,7 +76,7 @@ Use the URL printed by Vite. Proxy `/api` to the loopback service on port 8000. 
 Development uses the same data directory as a normal run. Set `PETRI_DATA_DIR` to keep it separate; `.petri-dev/` is ignored by git:
 
 ```bash
-PETRI_DATA_DIR=.petri-dev uv run --locked uvicorn petri.api:app --host 127.0.0.1 --port 8000 --reload
+PETRI_DATA_DIR=.petri-dev ./dev.sh
 ```
 
 After changing a request or response schema, run `npm --prefix frontend run api:generate`. After changing the synthetic images, run `uv run python tests/fixtures/make_images.py`.

@@ -31,7 +31,10 @@ Run from the repository root. Node 24 comes from fnm; if `node -v` reports 18, p
 uv sync --locked
 npm --prefix frontend ci
 
-# Development (two terminals; Vite proxies /api to port 8000)
+# Development: both servers, prints the URL, Ctrl+C stops them
+./dev.sh
+
+# Or separately (two terminals; Vite proxies /api to port 8000)
 uv run --locked uvicorn petri.api:app --host 127.0.0.1 --port 8000 --reload
 npm --prefix frontend run dev -- --host 127.0.0.1
 
