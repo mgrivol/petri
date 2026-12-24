@@ -16,7 +16,12 @@ def post(client, path, **body):
 
 
 def add(number, x=60, y=40):
-    return {"id": f"e{number}", "action": "add", "marker_id": f"m{number}", "after": [x, y]}
+    return {
+        "id": f"e{number}",
+        "action": "add",
+        "marker_id": f"m{number}",
+        "after": [x, y],
+    }
 
 
 @pytest.fixture
@@ -26,7 +31,9 @@ def outline(client, plate):
 
 @pytest.fixture
 def draft(client, outline):
-    return post(client, f"/revisions/{outline['id']}/start-manual", expected_sequence=1).json()
+    return post(
+        client, f"/revisions/{outline['id']}/start-manual", expected_sequence=1
+    ).json()
 
 
 def test_outline_must_be_inside_the_image(client, plate):
@@ -35,8 +42,18 @@ def test_outline_must_be_inside_the_image(client, plate):
 
 
 def test_confirmed_outline_is_unstarted(client, outline):
-    assert (outline["status"], outline["source"], outline["save_sequence"]) == ("unstarted", None, 1)
-    save = post(client, f"/revisions/{outline['id']}/edits", expected_sequence=1, keep=0, append=[])
+    assert (outline["status"], outline["source"], outline["save_sequence"]) == (
+        "unstarted",
+        None,
+        1,
+    )
+    save = post(
+        client,
+        f"/revisions/{outline['id']}/edits",
+        expected_sequence=1,
+        keep=0,
+        append=[],
+    )
     assert save.json()["code"] == "wrong_status"
 
 
@@ -46,7 +63,9 @@ def test_save_undo_and_branch(client, draft):
     first = post(client, path, expected_sequence=2, keep=0, append=[add(1), add(2)])
     assert first.json() == {"revision_id": draft["id"], "save_sequence": 3}
     post(client, path, expected_sequence=3, keep=1, append=[])  # undo
-    post(client, path, expected_sequence=4, keep=1, append=[add(2)])  # redo, same operation
+    post(
+        client, path, expected_sequence=4, keep=1, append=[add(2)]
+    )  # redo, same operation
     post(client, path, expected_sequence=5, keep=1, append=[add(3)])  # undo and branch
 
     saved = client.get(f"/api/revisions/{draft['id']}").json()
@@ -94,7 +113,9 @@ def test_zero_needs_confirmation(client, draft):
 def test_unreviewable_has_no_count(client, draft):
     path = f"/revisions/{draft['id']}"
     post(client, f"{path}/edits", expected_sequence=2, keep=0, append=[add(1)])
-    done = post(client, f"{path}/unreviewable", expected_sequence=3, reason="Merged growth").json()
+    done = post(
+        client, f"{path}/unreviewable", expected_sequence=3, reason="Merged growth"
+    ).json()
     assert (done["status"], done["counts"]["final_count"]) == ("unreviewable", None)
     assert done["unreviewable_reason"] == "Merged growth"
 
@@ -103,21 +124,40 @@ def test_correcting_keeps_the_parent_unchanged(client, plate, draft):
     path = f"/revisions/{draft['id']}"
     post(client, f"{path}/edits", expected_sequence=2, keep=0, append=[add(1)])
     parent = post(client, f"{path}/complete", expected_sequence=3).json()
-    assert post(client, f"{path}/edits", expected_sequence=4, keep=1, append=[]).status_code == 409
+    assert (
+        post(
+            client, f"{path}/edits", expected_sequence=4, keep=1, append=[]
+        ).status_code
+        == 409
+    )
 
     child = post(client, f"{path}/correct").json()
     assert (child["parent_revision_id"], child["status"]) == (parent["id"], "draft")
     assert child["corrections"] == parent["corrections"]
     client.patch(f"/api/plates/{plate['id']}", json={"label": "Renamed"})
-    post(client, f"/revisions/{child['id']}/edits", expected_sequence=1, keep=1, append=[add(2)])
+    post(
+        client,
+        f"/revisions/{child['id']}/edits",
+        expected_sequence=1,
+        keep=1,
+        append=[add(2)],
+    )
 
     assert client.get(f"/api/revisions/{parent['id']}").json() == parent
     assert parent["label"] == plate["label"]
 
 
 def test_changed_outline_starts_empty(client, plate, draft):
-    post(client, f"/revisions/{draft['id']}/edits", expected_sequence=2, keep=0, append=[add(1)])
-    fresh = post(client, f"/plates/{plate['id']}/revisions", roi={**ROI, "rx": 40}).json()
+    post(
+        client,
+        f"/revisions/{draft['id']}/edits",
+        expected_sequence=2,
+        keep=0,
+        append=[add(1)],
+    )
+    fresh = post(
+        client, f"/plates/{plate['id']}/revisions", roi={**ROI, "rx": 40}
+    ).json()
     assert (fresh["corrections"], fresh["status"]) == ([], "unstarted")
     history = client.get(f"/api/plates/{plate['id']}/revisions").json()
     assert [item["id"] for item in history] == [fresh["id"], draft["id"]]
@@ -128,7 +168,9 @@ def test_restart_restores_the_last_commit(client, settings, draft):
     post(client, f"/revisions/{draft['id']}/edits", expected_sequence=2, keep=0,
          append=[add(1, x=60.123456789, y=40.1)])  # fmt: skip
     before = client.get(f"/api/revisions/{draft['id']}").json()
-    with TestClient(create_app(settings), base_url="http://127.0.0.1:8000") as restarted:
+    with TestClient(
+        create_app(settings), base_url="http://127.0.0.1:8000"
+    ) as restarted:
         assert restarted.get(f"/api/revisions/{draft['id']}").json() == before
 
 
@@ -136,20 +178,33 @@ def test_newer_workspace_is_refused(client, settings):
     connection = sqlite3.connect(settings.workspace / "petri.sqlite3")
     connection.execute("PRAGMA user_version = 999")
     connection.close()
-    with pytest.raises(Conflict, match="newer version"), TestClient(create_app(settings)):
+    with (
+        pytest.raises(Conflict, match="newer version"),
+        TestClient(create_app(settings)),
+    ):
         pass
 
 
 def test_foreign_origins_are_rejected(client):
     body = {"name": "x"}
-    evil = client.post("/api/projects", json=body, headers={"Origin": "http://evil.example"})
+    evil = client.post(
+        "/api/projects", json=body, headers={"Origin": "http://evil.example"}
+    )
     assert evil.status_code == 403
-    assert client.get("/api/projects", headers={"Host": "evil.example"}).status_code == 403
-    own = client.post("/api/projects", json=body, headers={"Origin": "http://127.0.0.1:8000"})
+    assert (
+        client.get("/api/projects", headers={"Host": "evil.example"}).status_code == 403
+    )
+    own = client.post(
+        "/api/projects", json=body, headers={"Origin": "http://127.0.0.1:8000"}
+    )
     assert own.status_code == 201
     assert len(client.get("/api/projects").json()) == 1
 
 
 def test_unknown_ids(client):
-    for path in ("plates/../../etc/image/full", "revisions/nope", "projects/nope/plates"):
+    for path in (
+        "plates/../../etc/image/full",
+        "revisions/nope",
+        "projects/nope/plates",
+    ):
         assert client.get(f"/api/{path}").status_code == 404

@@ -18,7 +18,9 @@ def test_orientation_is_applied_once(client, send, settings, orientation):
     assert (plate["width"], plate["height"]) == (120, 80)
     assert plate["exif_orientation"] == (None if orientation == "none" else orientation)
     assert plate["sha256"] == hashlib.sha256(original).hexdigest()
-    assert (settings.workspace / "originals" / f"{plate['id']}.jpg").read_bytes() == original
+    assert (
+        settings.workspace / "originals" / f"{plate['id']}.jpg"
+    ).read_bytes() == original
 
     for variant in ("preview", "full"):
         response = client.get(f"/api/plates/{plate['id']}/image/{variant}")
@@ -27,7 +29,10 @@ def test_orientation_is_applied_once(client, send, settings, orientation):
         assert 0x0112 not in image.getexif()
         for position, expected in LANDMARKS.items():
             actual = image.getpixel(position)
-            assert all(abs(a - b) < 40 for a, b in zip(actual, expected)), (variant, position)
+            assert all(abs(a - b) < 40 for a, b in zip(actual, expected)), (
+                variant,
+                position,
+            )
 
 
 def test_bad_files_do_not_affect_good_ones(client, project, send, settings):
@@ -36,7 +41,10 @@ def test_bad_files_do_not_affect_good_ones(client, project, send, settings):
     corrupt = send("broken.jpg", good[: len(good) // 2])
     assert (corrupt.status_code, corrupt.json()["code"]) == (422, "corrupt_image")
     unsupported = send("notes.txt", b"hello")
-    assert (unsupported.status_code, unsupported.json()["code"]) == (422, "unsupported_image")
+    assert (unsupported.status_code, unsupported.json()["code"]) == (
+        422,
+        "unsupported_image",
+    )
     assert send("a.jpg", good).status_code == 201
 
     plates = client.get(f"/api/projects/{project}/plates").json()
@@ -47,9 +55,12 @@ def test_bad_files_do_not_affect_good_ones(client, project, send, settings):
 
 
 def test_filename_is_only_a_label(send):
-    assert send("..\\..\\C:\\été 1.jpg", (IMAGES / "orientation_1.jpg").read_bytes()).json()[
-        "filename"
-    ] == "été 1.jpg"
+    assert (
+        send(
+            "..\\..\\C:\\été 1.jpg", (IMAGES / "orientation_1.jpg").read_bytes()
+        ).json()["filename"]
+        == "été 1.jpg"
+    )
 
 
 def test_transparent_and_16_bit_png(client, send):
@@ -61,14 +72,19 @@ def test_transparent_and_16_bit_png(client, send):
         assert min(Image.open(io.BytesIO(preview)).getpixel((5, 5))) > 245
 
 
-def test_missing_and_modified_originals_are_identified(client, project, plate, settings):
+def test_missing_and_modified_originals_are_identified(
+    client, project, plate, settings
+):
     url = f"/api/plates/{plate['id']}/image/full"
     original = settings.workspace / "originals" / f"{plate['id']}.jpg"
     shutil.copy(IMAGES / "orientation_3.jpg", original)
     assert client.get(url).json()["code"] == "image_changed"
     original.unlink()
     assert client.get(url).json()["code"] == "image_missing"
-    assert client.get(f"/api/projects/{project}/plates").json()[0]["image_available"] is False
+    assert (
+        client.get(f"/api/projects/{project}/plates").json()[0]["image_available"]
+        is False
+    )
 
 
 def test_cache_can_be_cleared(client, plate, settings):

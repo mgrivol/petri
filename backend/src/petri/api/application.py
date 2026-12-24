@@ -21,11 +21,19 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost"}
 def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.repository = Repository(Database(settings.workspace / "petri.sqlite3"))
+        app.state.repository = Repository(
+            Database(settings.workspace / "petri.sqlite3")
+        )
         app.state.images = ImageStore(settings.workspace, settings.cache)
         yield
 
-    app = FastAPI(title="petri", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(
+        title="petri",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+    )
 
     @app.middleware("http")
     async def same_origin_only(
@@ -33,9 +41,13 @@ def create_app(settings: Settings) -> FastAPI:
     ) -> Response:
         """Keep other sites open in the same browser away from the local service."""
         origin = request.headers.get("origin")
-        same_origin = origin is None or origin == f"http://{request.headers.get('host')}"
+        same_origin = (
+            origin is None or origin == f"http://{request.headers.get('host')}"
+        )
         if request.url.hostname not in LOOPBACK_HOSTS or not same_origin:
-            return _problem(403, "foreign_origin", "Requests must come from petri itself.")
+            return _problem(
+                403, "foreign_origin", "Requests must come from petri itself."
+            )
         return await call_next(request)
 
     @app.exception_handler(PetriError)
@@ -43,7 +55,9 @@ def create_app(settings: Settings) -> FastAPI:
         return _problem(error.status, error.code, error.message)
 
     @app.exception_handler(RequestValidationError)
-    async def explain_validation(_: Request, error: RequestValidationError) -> JSONResponse:
+    async def explain_validation(
+        _: Request, error: RequestValidationError
+    ) -> JSONResponse:
         first = error.errors()[0]
         field = ".".join(str(part) for part in first["loc"][1:])
         return _problem(422, "invalid_request", f"{field}: {first['msg']}")
@@ -51,7 +65,9 @@ def create_app(settings: Settings) -> FastAPI:
     @app.exception_handler(sqlite3.OperationalError)
     @app.exception_handler(OSError)
     async def storage_failed(_: Request, error: Exception) -> JSONResponse:
-        return _problem(503, "storage_failed", f"The workspace could not be written: {error}")
+        return _problem(
+            503, "storage_failed", f"The workspace could not be written: {error}"
+        )
 
     app.include_router(router)
     if settings.static_dir.is_dir():

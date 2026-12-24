@@ -56,7 +56,9 @@ class Repository:
     def create_project(self, name: str) -> sqlite3.Row:
         project_id = new_id()
         with self._db.write() as db:
-            db.execute("INSERT INTO projects VALUES (?, ?, ?)", (project_id, name, _now()))
+            db.execute(
+                "INSERT INTO projects VALUES (?, ?, ?)", (project_id, name, _now())
+            )
             return _one(db, "projects", project_id)
 
     def projects(self) -> list[sqlite3.Row]:
@@ -82,7 +84,9 @@ class Repository:
         with self._db.read() as db:
             return _one(db, "plates", plate_id), _latest(db, plate_id)
 
-    def add_plate(self, plate_id: str, project_id: str, filename: str, image: StoredImage) -> None:
+    def add_plate(
+        self, plate_id: str, project_id: str, filename: str, image: StoredImage
+    ) -> None:
         info = image.info
         with self._db.write() as db:
             db.execute(
@@ -107,7 +111,8 @@ class Repository:
         with self._db.read() as db:
             _one(db, "plates", plate_id)
             rows = db.execute(
-                "SELECT * FROM revisions WHERE plate_id = ? ORDER BY seq DESC", (plate_id,)
+                "SELECT * FROM revisions WHERE plate_id = ? ORDER BY seq DESC",
+                (plate_id,),
             ).fetchall()
             return [_load(db, row) for row in rows]
 
@@ -121,8 +126,13 @@ class Repository:
         def commit(db: sqlite3.Connection) -> Receipt:
             plate = _one(db, "plates", plate_id)
             if problem := roi_problem(roi, plate["width"], plate["height"]):
-                raise Invalid(f"roi_{problem}", "The outline is not a valid ellipse inside the image.")
-            return _insert(db, plate_id=plate_id, status="unstarted", roi=json.dumps(asdict(roi)))
+                raise Invalid(
+                    f"roi_{problem}",
+                    "The outline is not a valid ellipse inside the image.",
+                )
+            return _insert(
+                db, plate_id=plate_id, status="unstarted", roi=json.dumps(asdict(roi))
+            )
 
         return self._once(request_id, ["create", plate_id, asdict(roi)], commit)
 
@@ -132,7 +142,10 @@ class Repository:
         def commit(db: sqlite3.Connection) -> Receipt:
             parent = _one(db, "revisions", revision_id)
             if parent["status"] not in FROZEN:
-                raise Conflict("not_frozen", "Only a finished review can be reopened for correction.")
+                raise Conflict(
+                    "not_frozen",
+                    "Only a finished review can be reopened for correction.",
+                )
             child = _insert(
                 db,
                 plate_id=parent["plate_id"],
@@ -173,13 +186,20 @@ class Repository:
         def commit(db: sqlite3.Connection) -> Receipt:
             revision = _expect(db, revision_id, expected, ("draft",))
             if keep > len(revision.corrections):
-                raise Invalid("invalid_edit", "The edit refers to operations that were not saved.")
+                raise Invalid(
+                    "invalid_edit", "The edit refers to operations that were not saved."
+                )
             try:
-                replay(revision.starting, [*revision.corrections[:keep], *append], revision.roi)
+                replay(
+                    revision.starting,
+                    [*revision.corrections[:keep], *append],
+                    revision.roi,
+                )
             except CorrectionError as error:
                 raise Invalid("invalid_edit", str(error)) from error
             db.execute(
-                "DELETE FROM corrections WHERE revision_id = ? AND position >= ?", (revision_id, keep)
+                "DELETE FROM corrections WHERE revision_id = ? AND position >= ?",
+                (revision_id, keep),
             )
             db.executemany(
                 "INSERT INTO corrections VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -200,7 +220,9 @@ class Repository:
         def commit(db: sqlite3.Connection) -> Receipt:
             revision = _expect(db, revision_id, expected, ("draft",))
             if revision.state.counts.current == 0 and not confirm_zero:
-                raise Invalid("zero_not_confirmed", "Confirm that this plate has no colonies.")
+                raise Invalid(
+                    "zero_not_confirmed", "Confirm that this plate has no colonies."
+                )
             return _freeze(db, revision, "reviewed")
 
         content = ["complete", revision_id, expected, confirm_zero]
@@ -211,13 +233,18 @@ class Repository:
     ) -> Receipt:
         def commit(db: sqlite3.Connection) -> Receipt:
             revision = _expect(db, revision_id, expected, ("unstarted", "draft"))
-            return _freeze(db, revision, "unreviewable", unreviewable_reason=reason or None)
+            return _freeze(
+                db, revision, "unreviewable", unreviewable_reason=reason or None
+            )
 
         content = ["unreviewable", revision_id, expected, reason]
         return self._once(request_id, content, commit)
 
     def _once(
-        self, request_id: str, content: list, commit: Callable[[sqlite3.Connection], Receipt]
+        self,
+        request_id: str,
+        content: list,
+        commit: Callable[[sqlite3.Connection], Receipt],
     ) -> Receipt:
         """Run a change at most once per request ID.
 
@@ -231,7 +258,10 @@ class Repository:
             ).fetchone()
             if earlier:
                 if earlier["fingerprint"] != fingerprint:
-                    raise Conflict("request_id_reused", "This request ID was used for another change.")
+                    raise Conflict(
+                        "request_id_reused",
+                        "This request ID was used for another change.",
+                    )
                 return Receipt(earlier["revision_id"], earlier["save_sequence"])
             receipt = commit(db)
             db.execute(
@@ -250,7 +280,8 @@ def _one(db: sqlite3.Connection, table: str, record_id: str) -> sqlite3.Row:
 
 def _latest(db: sqlite3.Connection, plate_id: str) -> Revision | None:
     row = db.execute(
-        "SELECT * FROM revisions WHERE plate_id = ? ORDER BY seq DESC LIMIT 1", (plate_id,)
+        "SELECT * FROM revisions WHERE plate_id = ? ORDER BY seq DESC LIMIT 1",
+        (plate_id,),
     ).fetchone()
     return _load(db, row) if row else None
 
@@ -270,7 +301,8 @@ def _load(db: sqlite3.Connection, row: sqlite3.Row) -> Revision:
             point(op["after_x"], op["after_y"]),
         )
         for op in db.execute(
-            "SELECT * FROM corrections WHERE revision_id = ? ORDER BY position", (row["id"],)
+            "SELECT * FROM corrections WHERE revision_id = ? ORDER BY position",
+            (row["id"],),
         )
     ]
     return Revision(row, roi, starting, corrections, replay(starting, corrections, roi))
@@ -278,10 +310,18 @@ def _load(db: sqlite3.Connection, row: sqlite3.Row) -> Revision:
 
 def _insert(db: sqlite3.Connection, **values: str | None) -> Receipt:
     now = _now()
-    record = {"id": new_id(), "save_sequence": 1, "created_at": now, "updated_at": now, **values}
+    record = {
+        "id": new_id(),
+        "save_sequence": 1,
+        "created_at": now,
+        "updated_at": now,
+        **values,
+    }
     columns = ", ".join(record)
     marks = ", ".join("?" * len(record))
-    db.execute(f"INSERT INTO revisions ({columns}) VALUES ({marks})", tuple(record.values()))
+    db.execute(
+        f"INSERT INTO revisions ({columns}) VALUES ({marks})", tuple(record.values())
+    )
     return Receipt(record["id"], 1)
 
 
@@ -290,9 +330,13 @@ def _expect(
 ) -> Revision:
     row = _one(db, "revisions", revision_id)
     if row["save_sequence"] != expected:
-        raise Conflict("stale_sequence", "This review was changed elsewhere since it was opened.")
+        raise Conflict(
+            "stale_sequence", "This review was changed elsewhere since it was opened."
+        )
     if row["status"] not in statuses:
-        raise Conflict("wrong_status", f"This is not possible while the review is {row['status']}.")
+        raise Conflict(
+            "wrong_status", f"This is not possible while the review is {row['status']}."
+        )
     return _load(db, row)
 
 
@@ -301,7 +345,10 @@ def _advance(
 ) -> Receipt:
     values = {"save_sequence": expected + 1, "updated_at": _now(), **changes}
     assignments = ", ".join(f"{column} = ?" for column in values)
-    db.execute(f"UPDATE revisions SET {assignments} WHERE id = ?", (*values.values(), revision_id))
+    db.execute(
+        f"UPDATE revisions SET {assignments} WHERE id = ?",
+        (*values.values(), revision_id),
+    )
     return Receipt(revision_id, expected + 1)
 
 

@@ -45,7 +45,9 @@ class Database:
 
     def _migrate(self) -> None:
         folder = files("petri.storage") / "migrations"
-        scripts = sorted(item for item in folder.iterdir() if item.name.endswith(".sql"))
+        scripts = sorted(
+            item for item in folder.iterdir() if item.name.endswith(".sql")
+        )
         with self._connect() as connection:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version > len(scripts):

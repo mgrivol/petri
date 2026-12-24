@@ -26,7 +26,9 @@ class Settings:
         repository = Path(__file__).resolve().parents[3]
         return cls(
             data_dir=Path(os.environ.get("PETRI_DATA_DIR") or _default_data_dir()),
-            static_dir=Path(os.environ.get("PETRI_STATIC_DIR") or repository / "frontend" / "dist"),
+            static_dir=Path(
+                os.environ.get("PETRI_STATIC_DIR") or repository / "frontend" / "dist"
+            ),
         )
 
 

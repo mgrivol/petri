@@ -4,7 +4,9 @@ from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, StringConstraint
 
 Status = Literal["unstarted", "draft", "reviewed", "unreviewable"]
 Source = Literal["manual", "simulated"]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Name = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
 Notes = Annotated[str, StringConstraints(max_length=5000)]
 ClientId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 Position = tuple[FiniteFloat, FiniteFloat]
@@ -60,7 +62,9 @@ class StartManual(Request):
 class SaveEdits(Request):
     request_id: ClientId
     expected_sequence: int
-    keep: Annotated[int, Field(ge=0, description="Applied operations to keep before appending")]
+    keep: Annotated[
+        int, Field(ge=0, description="Applied operations to keep before appending")
+    ]
     append: list[Correction]
 
 

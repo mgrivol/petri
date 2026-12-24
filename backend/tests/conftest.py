@@ -30,7 +30,9 @@ def project(client):
 def send(client, project):
     def send(name="orientation_none.jpg", content=None):
         content = content if content is not None else (IMAGES / name).read_bytes()
-        return client.post(f"/api/projects/{project}/plates", files={"file": (name, content)})
+        return client.post(
+            f"/api/projects/{project}/plates", files={"file": (name, content)}
+        )
 
     return send
 

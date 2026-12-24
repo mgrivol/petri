@@ -38,7 +38,9 @@ def half_extents(roi: Ellipse) -> tuple[float, float]:
     """Half width and half height of the axis-aligned bounding box."""
     angle = math.radians(roi.angle_deg)
     cos, sin = math.cos(angle), math.sin(angle)
-    return math.hypot(roi.rx * cos, roi.ry * sin), math.hypot(roi.rx * sin, roi.ry * cos)
+    return math.hypot(roi.rx * cos, roi.ry * sin), math.hypot(
+        roi.rx * sin, roi.ry * cos
+    )
 
 
 def roi_problem(roi: Ellipse, width: int, height: int) -> RoiProblem | None:

@@ -42,7 +42,10 @@ def main() -> None:
         exif = Image.Exif()
         exif[0x0112] = orientation
         stored.save(
-            TARGET / f"orientation_{orientation}.jpg", quality=95, subsampling=0, exif=exif
+            TARGET / f"orientation_{orientation}.jpg",
+            quality=95,
+            subsampling=0,
+            exif=exif,
         )
 
     # A larger plate for browser tests, with a landmark at (900.5, 500.5).

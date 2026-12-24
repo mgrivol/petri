@@ -40,7 +40,9 @@ class ImageStore:
                 while chunk := stream.read(CHUNK):
                     size += len(chunk)
                     if size > MAX_BYTES:
-                        raise Invalid("file_too_large", "The file is larger than 200 MB.")
+                        raise Invalid(
+                            "file_too_large", "The file is larger than 200 MB."
+                        )
                     digest.update(chunk)
                     target.write(chunk)
                 target.flush()
@@ -59,16 +61,23 @@ class ImageStore:
     def available(self, file_ref: str) -> bool:
         return (self._originals / file_ref).is_file()
 
-    def derived(self, plate_id: str, file_ref: str, sha256: str, variant: Variant) -> Path:
+    def derived(
+        self, plate_id: str, file_ref: str, sha256: str, variant: Variant
+    ) -> Path:
         """Return a display copy, rebuilding it from the verified original if needed."""
         original = self._originals / file_ref
         if not original.is_file():
-            raise Conflict("image_missing", "The original photograph is missing from the workspace.")
+            raise Conflict(
+                "image_missing",
+                "The original photograph is missing from the workspace.",
+            )
         target = self._derived(plate_id, variant)
         if not target.is_file():
             with original.open("rb") as source:
                 if hashlib.file_digest(source, "sha256").hexdigest() != sha256:
-                    raise Conflict("image_changed", "The original photograph has been modified.")
+                    raise Conflict(
+                        "image_changed", "The original photograph has been modified."
+                    )
             write_derived(original, **{variant: target})
         return target
 

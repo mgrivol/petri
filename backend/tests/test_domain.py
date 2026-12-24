@@ -37,12 +37,17 @@ def run(case):
 @by_name(ROIS["contains"])
 def test_contains(case):
     for point in case["points"]:
-        assert contains(ellipse(case["roi"]), point["x"], point["y"]) is point["inside"], point
+        assert (
+            contains(ellipse(case["roi"]), point["x"], point["y"]) is point["inside"]
+        ), point
 
 
 @by_name(ROIS["validity"])
 def test_roi_validity(case):
-    assert roi_problem(ellipse(case["roi"]), case["width"], case["height"]) == case["problem"]
+    assert (
+        roi_problem(ellipse(case["roi"]), case["width"], case["height"])
+        == case["problem"]
+    )
 
 
 def test_non_finite_roi():

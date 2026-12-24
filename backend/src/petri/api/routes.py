@@ -82,7 +82,9 @@ def list_plates(project_id: str, repo: Repo, images: Images) -> list[schemas.Pla
 
 
 @router.post("/projects/{project_id}/plates", status_code=201)
-def import_plate(project_id: str, file: UploadFile, repo: Repo, images: Images) -> schemas.Plate:
+def import_plate(
+    project_id: str, file: UploadFile, repo: Repo, images: Images
+) -> schemas.Plate:
     """Import one photograph. The interface sends one request per file."""
     repo.require_project(project_id)
     plate_id = new_id()
@@ -105,7 +107,9 @@ def update_plate(
 
 
 @router.get("/plates/{plate_id}/image/{variant}", response_class=FileResponse)
-def plate_image(plate_id: str, variant: Variant, repo: Repo, images: Images) -> FileResponse:
+def plate_image(
+    plate_id: str, variant: Variant, repo: Repo, images: Images
+) -> FileResponse:
     row, _ = repo.plate(plate_id)
     path = images.derived(plate_id, row["file_ref"], row["sha256"], variant)
     # A plate's pixels never change, so its images can be cached indefinitely.
@@ -118,11 +122,15 @@ def plate_image(plate_id: str, variant: Variant, repo: Repo, images: Images) -> 
 
 @router.get("/plates/{plate_id}/revisions")
 def list_revisions(plate_id: str, repo: Repo) -> list[schemas.RevisionSummary]:
-    return [schemas.RevisionSummary(**_summary(item)) for item in repo.revisions(plate_id)]
+    return [
+        schemas.RevisionSummary(**_summary(item)) for item in repo.revisions(plate_id)
+    ]
 
 
 @router.post("/plates/{plate_id}/revisions", status_code=201)
-def create_revision(plate_id: str, body: schemas.CreateRevision, repo: Repo) -> schemas.Revision:
+def create_revision(
+    plate_id: str, body: schemas.CreateRevision, repo: Repo
+) -> schemas.Revision:
     roi = Ellipse(**body.roi.model_dump(exclude={"type"}))
     return _saved(repo, repo.create_revision(body.request_id, plate_id, roi))
 
@@ -140,12 +148,18 @@ def correct_revision(
 
 
 @router.post("/revisions/{revision_id}/start-manual")
-def start_manual(revision_id: str, body: schemas.StartManual, repo: Repo) -> schemas.Revision:
-    return _saved(repo, repo.start_manual(body.request_id, revision_id, body.expected_sequence))
+def start_manual(
+    revision_id: str, body: schemas.StartManual, repo: Repo
+) -> schemas.Revision:
+    return _saved(
+        repo, repo.start_manual(body.request_id, revision_id, body.expected_sequence)
+    )
 
 
 @router.post("/revisions/{revision_id}/edits")
-def save_edits(revision_id: str, body: schemas.SaveEdits, repo: Repo) -> schemas.SaveReceipt:
+def save_edits(
+    revision_id: str, body: schemas.SaveEdits, repo: Repo
+) -> schemas.SaveReceipt:
     append = [Correction(**op.model_dump()) for op in body.append]
     receipt = repo.save_edits(
         body.request_id, revision_id, body.expected_sequence, body.keep, append
@@ -154,10 +168,14 @@ def save_edits(revision_id: str, body: schemas.SaveEdits, repo: Repo) -> schemas
 
 
 @router.post("/revisions/{revision_id}/complete")
-def complete_revision(revision_id: str, body: schemas.Complete, repo: Repo) -> schemas.Revision:
+def complete_revision(
+    revision_id: str, body: schemas.Complete, repo: Repo
+) -> schemas.Revision:
     return _saved(
         repo,
-        repo.complete(body.request_id, revision_id, body.expected_sequence, body.confirm_zero),
+        repo.complete(
+            body.request_id, revision_id, body.expected_sequence, body.confirm_zero
+        ),
     )
 
 
@@ -167,7 +185,9 @@ def mark_unreviewable(
 ) -> schemas.Revision:
     return _saved(
         repo,
-        repo.mark_unreviewable(body.request_id, revision_id, body.expected_sequence, body.reason),
+        repo.mark_unreviewable(
+            body.request_id, revision_id, body.expected_sequence, body.reason
+        ),
     )
 
 

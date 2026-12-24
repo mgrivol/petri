@@ -72,7 +72,9 @@ def replay(
             if current is None:
                 raise CorrectionError(f"Marker {op.marker_id} is not active")
             if op.before != (current.x, current.y):
-                raise CorrectionError(f"Marker {op.marker_id} is not at its 'before' position")
+                raise CorrectionError(
+                    f"Marker {op.marker_id} is not at its 'before' position"
+                )
             if (op.after is None) != (op.action == "remove"):
                 raise CorrectionError(f"Invalid 'after' position for {op.action}")
 
