@@ -1,5 +1,6 @@
 import hashlib
 import os
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Literal
@@ -51,12 +52,19 @@ class ImageStore:
             file_ref = f"{plate_id}{info.extension}"
             os.replace(staged, self._originals / file_ref)
             return StoredImage(file_ref, digest.hexdigest(), info)
+        except BaseException:
+            self._clear_cache(plate_id)
+            raise
         finally:
             staged.unlink(missing_ok=True)
 
     def discard(self, plate_id: str, file_ref: str) -> None:
         (self._originals / file_ref).unlink(missing_ok=True)
-        self._derived(plate_id, "preview").unlink(missing_ok=True)
+        self._clear_cache(plate_id)
+
+    def _clear_cache(self, plate_id: str) -> None:
+        # Display copies are disposable, so failing to remove them is not an error.
+        shutil.rmtree(self._cache / plate_id, ignore_errors=True)
 
     def available(self, file_ref: str) -> bool:
         return (self._originals / file_ref).is_file()

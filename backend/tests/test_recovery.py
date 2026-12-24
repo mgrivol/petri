@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from conftest import ROI
@@ -121,6 +122,13 @@ def no_space(*args, **kwargs):
     raise OSError(errno.ENOSPC, "No space left on device")
 
 
+def no_space_for_the_original(source, target, replace=os.replace):
+    """Fail only after the preview has been written."""
+    if Path(target).parent.name == "originals":
+        no_space()
+    replace(source, target)
+
+
 def database_full(*args, **kwargs):
     raise sqlite3.OperationalError("database or disk is full")
 
@@ -128,6 +136,7 @@ def database_full(*args, **kwargs):
 @pytest.mark.parametrize(
     ("target", "name", "failure"),
     [(os, "fsync", no_space), (os, "replace", no_space),
+     (os, "replace", no_space_for_the_original),
      (Repository, "add_plate", database_full)],
 )  # fmt: skip
 def test_a_failed_import_leaves_nothing_behind(
@@ -140,4 +149,5 @@ def test_a_failed_import_leaves_nothing_behind(
     assert client.get(f"/api/projects/{project}/plates").json() == []
     for folder in ("originals", "staging"):
         assert not list((settings.workspace / folder).iterdir())
+    assert not list(settings.cache.iterdir())
     assert send().status_code == 201

@@ -9,12 +9,13 @@ import { ReportView } from "./ReportView";
 
 export function ExportActions({ plate, revision }: { plate: Plate; revision: Revision }) {
   const savedVersion = useReview((state) => state.savedVersion);
+  // Completing or reopening replaces the version that an export would name.
+  const busy = useReview((state) => state.busy);
   const t = useMessages();
   const describe = useDescribe();
   const [working, setWorking] = useState<"image" | "report" | null>(null);
   const [error, setError] = useState<Problem | null>(null);
-  const [report, setReport] = useState<{ image: string; sequence: number } | null>(null);
-  useEffect(() => () => void (report && URL.revokeObjectURL(report.image)), [report]);
+  const [report, setReport] = useState<{ image: Blob; sequence: number } | null>(null);
 
   // An export refused because of unsaved edits can go ahead once they are saved.
   const saveState = useReview((state) => state.save.state);
@@ -52,11 +53,9 @@ export function ExportActions({ plate, revision }: { plate: Plate; revision: Rev
         <Button
           variant="default"
           loading={working === "report"}
-          disabled={working !== null}
+          disabled={working !== null || busy}
           onClick={() =>
-            void run("report", (image, { sequence }) =>
-              setReport({ image: URL.createObjectURL(image), sequence }),
-            )
+            void run("report", (image, { sequence }) => setReport({ image, sequence }))
           }
         >
           {t.report.print}
@@ -65,7 +64,7 @@ export function ExportActions({ plate, revision }: { plate: Plate; revision: Rev
       <Button
         variant="default"
         loading={working === "image"}
-        disabled={working !== null}
+        disabled={working !== null || busy}
         onClick={() =>
           void run("image", (image, saved) => download(image, exportName(plate, saved.revision)))
         }

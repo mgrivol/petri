@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { describeProblem, pickLanguage } from ".";
-import { ptErrors } from "./pt-BR";
+import { ptBR, ptErrors } from "./pt-BR";
 
 test.each([
   ["en-US", ["pt-BR"], "en-US"],
@@ -26,16 +26,27 @@ test.each(["not_translated_yet", "constructor"])("unknown code %s keeps its mess
   expect(describeProblem({ code, message: "Something new." }, "pt-BR")).toBe("Something new.");
 });
 
-test("every error code of the service has a Portuguese text", () => {
-  const folder = fileURLToPath(new URL("../../../backend/src/petri", import.meta.url));
-  const source = readdirSync(folder, { recursive: true, encoding: "utf-8" })
-    .filter((name) => name.endsWith(".py"))
-    .map((name) => readFileSync(`${folder}/${name}`, "utf-8"))
-    .join("\n");
-  const raised = source.matchAll(/(?:Invalid|Conflict|NotFound|_problem)\(\s*(?:\d+,\s*)?"(\w+)"/g);
-  const codes = new Set([...raised].map((match) => match[1]!));
-  // Finding none would mean the pattern no longer matches the source.
-  expect(codes).toContain("stale_sequence");
-  expect(codes).toContain("storage_failed");
-  expect([...codes].filter((code) => !Object.hasOwn(ptErrors, code))).toEqual([]);
+/** The codes that match a pattern in the source files of a folder, tests excluded. */
+function codesIn(path: string, extension: RegExp, pattern: RegExp): string[] {
+  const folder = fileURLToPath(new URL(path, import.meta.url));
+  return readdirSync(folder, { recursive: true, encoding: "utf-8" })
+    .filter((name) => extension.test(name) && !name.includes(".test."))
+    .flatMap((name) => [...readFileSync(`${folder}/${name}`, "utf-8").matchAll(pattern)])
+    .map((match) => match[1]!);
+}
+
+test("the Portuguese error texts are exactly those of the codes in use", () => {
+  const service = codesIn(
+    "../../../backend/src/petri",
+    /\.py$/,
+    /(?:Invalid|Conflict|NotFound|_problem)\(\s*(?:\d+,\s*)?"(\w+)"/g,
+  );
+  const frontend = codesIn("..", /\.tsx?$/, /(?:CodedError|ApiError)\(\s*(?:\w+,\s*)?"(\w+)"/g);
+  // The service builds these from the same problems that the outline panel explains.
+  const outline = Object.keys(ptBR.outline.problems).map((problem) => `roi_${problem}`);
+  // Finding none would mean a pattern no longer matches the source.
+  expect(service).toContain("stale_sequence");
+  expect(frontend).toContain("pending_edits");
+  const codes = new Set([...service, ...frontend, ...outline]);
+  expect(Object.keys(ptErrors).sort()).toEqual([...codes].sort());
 });

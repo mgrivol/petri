@@ -351,6 +351,75 @@ test("T09: the image and the printed report show the whole reviewed plate", asyn
   await expect(report).toHaveCount(0);
 });
 
+test("nothing is exported while the review is being completed", async ({ page }) => {
+  await newProject(page);
+  await startManualCount(page);
+  await tool(page, "Add");
+  await clickAt(page, LANDMARK);
+  await saved(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/complete", async (route) => {
+    const response = await route.fetch();
+    await answered;
+    await route.fulfill({ response });
+  });
+  await expect(button(page, "Save draft image")).toBeEnabled();
+  await button(page, "Complete review").click();
+  await expect(button(page, "Save draft image")).toBeDisabled();
+  answer();
+  await expect(button(page, "Save annotated image")).toBeEnabled();
+  await expect(button(page, "Print report")).toBeEnabled();
+});
+
+test("leaving a plate during an export keeps the download and drops the report", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (content: Blob) => {
+      document.documentElement.setAttribute("data-object-url", "created");
+      return create(content);
+    };
+  });
+  await newProject(page, ["plate.png", "orientation_6.jpg"]);
+  await startManualCount(page);
+  await tool(page, "Add");
+  await clickAt(page, LANDMARK);
+  await button(page, "Complete review").click();
+
+  const leaveDuring = async (name: string) => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/annotated.png*", async (route) => {
+      await answered;
+      await route.continue();
+    });
+    const requested = page.waitForRequest("**/annotated.png*");
+    await button(page, name).click();
+    await requested;
+    await page.locator("nav .plate-item").nth(1).click();
+    await expect(button(page, "Confirm outline")).toBeVisible();
+    const finished = page.waitForEvent("requestfinished", (request) =>
+      request.url().includes("annotated.png"),
+    );
+    answer();
+    await finished;
+    await page.unroute("**/annotated.png*");
+  };
+
+  await leaveDuring("Print report");
+  // Give the page time to handle the answer before checking that it ignored it.
+  await page.waitForTimeout(200);
+  await expect(page.locator("html")).not.toHaveAttribute("data-object-url");
+  await expect(page.getByRole("article")).toHaveCount(0);
+
+  await page.locator("nav .plate-item").first().click();
+  const download = page.waitForEvent("download");
+  await leaveDuring("Save annotated image");
+  expect((await download).suggestedFilename()).toMatch(/^plate [0-9a-f]{8}\.png$/);
+});
+
 test("switching plates keeps each review separate", async ({ page }) => {
   await newProject(page, ["plate.png", "orientation_6.jpg"]);
   await startManualCount(page);
@@ -458,6 +527,10 @@ test("T14: the report follows the language and the image does not", async ({ pag
 test("T14: outline fields accept a decimal comma in Portuguese", async ({ page }) => {
   await newProject(page);
   await language(page, "PT");
+  // Many number pads type a point, which has to count as the comma.
+  await page.getByLabel("Raio 1").clear();
+  await page.getByLabel("Raio 1").pressSequentially("250.5");
+  await expect(page.getByLabel("Raio 1")).toHaveValue("250,5");
   await page.getByLabel("Raio 1").fill("300,5");
   await expect(page.getByLabel("Raio 1")).toHaveValue("300,5");
   await button(page, "Confirmar contorno").click();

@@ -51,10 +51,10 @@ def complete(client, revision, **body):
     return post(client, path, expected_sequence=revision["save_sequence"], **body)
 
 
-def export(client, revision, sequence=None):
+def export(client, revision):
     return client.get(
         f"/api/revisions/{revision['id']}/annotated.png",
-        params={"sequence": sequence or revision["save_sequence"]},
+        params={"sequence": revision["save_sequence"]},
     )
 
 
@@ -108,6 +108,25 @@ def test_rotated_outline(client, plate):
     difference = ImageChops.difference(photograph, annotated.crop((0, 0, 120, 80)))
     # Taller than wide: 20 to each side and 38 up and down, plus the line itself.
     assert difference.convert("L").getbbox() == pytest.approx((40, 2, 80, 78), abs=3)
+
+
+def test_outline_rotates_clockwise(client, plate):
+    # Unlike 90 degrees, an oblique angle looks different when turned the other way.
+    roi = {**ROI, "rx": 38, "ry": 20, "angle_deg": 30}
+    outline = post(client, f"/plates/{plate['id']}/revisions", roi=roi)
+    path = f"/revisions/{outline['id']}/start-manual"
+    draft = post(client, path, expected_sequence=1)
+
+    annotated = Image.open(io.BytesIO(export(client, draft).content))
+    photograph = open_oriented(IMAGES / "orientation_none.jpg").pixels
+    difference = ImageChops.difference(photograph, annotated.crop((0, 0, 120, 80)))
+
+    def drawn_near(x, y):
+        return difference.crop((x - 3, y - 3, x + 4, y + 4)).getbbox() is not None
+
+    # Ends of the long axis: y points down, so clockwise takes the right end lower.
+    assert drawn_near(93, 59) and drawn_near(27, 21)
+    assert not drawn_near(93, 21) and not drawn_near(27, 59)
 
 
 def test_captions(client, settings, plate):

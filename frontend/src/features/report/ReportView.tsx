@@ -1,5 +1,5 @@
 import { Button, Group, Modal, Text, Title } from "@mantine/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Plate, Revision } from "../../api/client";
 import { useLanguage, useMessages } from "../../state/languageStore";
 
@@ -8,8 +8,8 @@ interface Props {
   /** A reviewed revision. Its own label and notes are printed, not the plate's current ones. */
   revision: Revision;
   sequence: number;
-  /** Address of the annotated photograph, the same file as the PNG export. */
-  image: string;
+  /** The annotated photograph, the same file as the PNG export. */
+  image: Blob;
   onClose: () => void;
 }
 
@@ -17,6 +17,12 @@ export function ReportView({ plate, revision, sequence, image, onClose }: Props)
   const t = useMessages();
   const language = useLanguage((state) => state.language);
   const [ready, setReady] = useState(false);
+  const [address, setAddress] = useState<string>();
+  useEffect(() => {
+    const url = URL.createObjectURL(image);
+    setAddress(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
   const facts: Array<[string, string | number | null]> = [
     [t.common.finalCount, revision.counts.final_count],
     [
@@ -65,7 +71,7 @@ export function ReportView({ plate, revision, sequence, image, onClose }: Props)
           ))}
         </dl>
         <img
-          src={image}
+          src={address}
           alt={t.report.imageAlt}
           onLoad={() => setReady(true)}
         />
