@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import {
   button,
@@ -226,6 +227,26 @@ test("T08: failed and refused saves keep the edits", async ({ page }) => {
   await startManualCount(page);
   await tool(page, "Add");
 
+  // The disk is full: the service refuses for now, and the same edit can be retried.
+  await page.route("**/edits", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { code: "storage_failed", message: "The workspace could not be written: disk full" },
+    }),
+  );
+  await clickAt(page, { x: 400, y: 500 });
+  await expect(page.locator("aside").getByRole("alert")).toContainText("disk full");
+  await button(page, "Save draft image").click();
+  await expect(page.getByText("Nothing was exported")).toBeVisible();
+  await total(page, 1);
+  await page.unroute("**/edits");
+  await button(page, "Retry").click();
+  await saved(page);
+  await expect(page.locator("aside").getByRole("alert")).toHaveCount(0);
+  await button(page, "Undo").click();
+  await total(page, 0);
+  await saved(page);
+
   // The service commits, but its answer is lost.
   await page.route("**/edits", async (route) => {
     await route.fetch();
@@ -260,6 +281,74 @@ test("T08: failed and refused saves keep the edits", async ({ page }) => {
   await button(page, "Reload saved version").click();
   await total(page, 0);
   await saved(page);
+});
+
+test("T09: the image and the printed report show the whole reviewed plate", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.print = () => document.body.setAttribute("data-printed", "yes");
+  });
+  const exported = async (name: string) => {
+    const download = page.waitForEvent("download");
+    await button(page, name).click();
+    const file = await download;
+    return { name: file.suggestedFilename(), content: await readFile(await file.path()) };
+  };
+
+  await newProject(page);
+  await page.getByLabel("Identifier").fill("Plaque é/1");
+  await page.getByLabel("Notes").fill("Pale colonies");
+  await startManualCount(page);
+  await tool(page, "Add");
+  await clickAt(page, LANDMARK);
+  await clickAt(page, { x: 500, y: 500 });
+  // Exporting saves the latest edit first.
+  const draft = await exported("Save draft image");
+  expect(draft.name).toMatch(/^Plaque é_1 draft [0-9a-f]{8}\.png$/);
+
+  await button(page, "Complete review").click();
+  await expect(page.getByRole("heading", { name: "Final count" })).toBeVisible();
+  const whole = await exported("Save annotated image");
+  expect(whole.content.equals(draft.content)).toBe(false);
+
+  // The view must not affect the result, and neither must a later change of label.
+  const corner = await onPage(page, { x: 200, y: 200 });
+  await page.mouse.move(corner.x, corner.y);
+  for (let step = 0; step < 5; step++) await page.mouse.wheel(0, -300);
+  await button(page, "Hide overlays").click();
+  await page.getByLabel("Identifier").fill("Renamed");
+  await page.getByLabel("Notes").fill("");
+  await page.getByLabel("Identifier").focus();
+  await expect(page.locator("nav .plate-item")).toContainText("Renamed");
+  const zoomed = await exported("Save annotated image");
+  expect(zoomed.name).toBe(whole.name);
+  expect(zoomed.content.equals(whole.content)).toBe(true);
+
+  const revision = await latestRevision(page);
+  await button(page, "Print report").click();
+  const report = page.getByRole("article", { name: "Report" });
+  await expect(report.getByRole("heading", { name: "Plaque é/1" })).toBeVisible();
+  for (const text of ["Manual count", "Pale colonies", revision.id]) {
+    await expect(report).toContainText(text);
+  }
+  await expect(report.locator("dd").first()).toHaveText("2");
+  await button(page, "Print").click();
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+  const shown = await report
+    .locator("img")
+    .evaluate(async (image: HTMLImageElement) => [
+      ...new Uint8Array(await (await fetch(image.src)).arrayBuffer()),
+    ]);
+  expect(Buffer.from(shown).equals(whole.content)).toBe(true);
+
+  await page.emulateMedia({ media: "print" });
+  await expect(report).toBeVisible();
+  await expect(page.locator("#root")).toBeHidden();
+  await expect(button(page, "Print")).toBeHidden();
+  const pdf = await page.pdf({ preferCSSPageSize: true, format: "A4" });
+  expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  await page.emulateMedia({ media: "screen" });
+  await button(page, "Close").click();
+  await expect(report).toHaveCount(0);
 });
 
 test("switching plates keeps each review separate", async ({ page }) => {

@@ -71,6 +71,15 @@ export function importPlate(projectId: string, file: File): Promise<Plate> {
 export const imageUrl = (plateId: string, variant: "preview" | "full") =>
   `/api/plates/${plateId}/image/${variant}`;
 
+/** The annotated photograph of one saved version. Fails rather than return another version. */
+export const annotatedImage = (revisionId: string, sequence: number): Promise<Blob> =>
+  unwrap(
+    api.GET("/api/revisions/{revision_id}/annotated.png", {
+      params: { path: { revision_id: revisionId }, query: { sequence } },
+      parseAs: "blob",
+    }),
+  );
+
 const openRequests = new Map<string, string>();
 
 /**

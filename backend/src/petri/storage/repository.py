@@ -120,6 +120,13 @@ class Repository:
         with self._db.read() as db:
             return _load(db, _one(db, "revisions", revision_id))
 
+    def snapshot(self, revision_id: str, sequence: int) -> tuple[sqlite3.Row, Revision]:
+        """The plate and exactly the saved version asked for, never a newer one."""
+        with self._db.read() as db:
+            row = _one(db, "revisions", revision_id)
+            _require_sequence(row, sequence)
+            return _one(db, "plates", row["plate_id"]), _load(db, row)
+
     def create_revision(self, request_id: str, plate_id: str, roi: Ellipse) -> Receipt:
         """Snapshot a confirmed outline. Nothing is carried over from earlier revisions."""
 
@@ -325,14 +332,18 @@ def _insert(db: sqlite3.Connection, **values: str | None) -> Receipt:
     return Receipt(record["id"], 1)
 
 
-def _expect(
-    db: sqlite3.Connection, revision_id: str, expected: int, statuses: tuple[str, ...]
-) -> Revision:
-    row = _one(db, "revisions", revision_id)
+def _require_sequence(row: sqlite3.Row, expected: int) -> None:
     if row["save_sequence"] != expected:
         raise Conflict(
             "stale_sequence", "This review was changed elsewhere since it was opened."
         )
+
+
+def _expect(
+    db: sqlite3.Connection, revision_id: str, expected: int, statuses: tuple[str, ...]
+) -> Revision:
+    row = _one(db, "revisions", revision_id)
+    _require_sequence(row, expected)
     if row["status"] not in statuses:
         raise Conflict(
             "wrong_status", f"This is not possible while the review is {row['status']}."

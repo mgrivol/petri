@@ -2,7 +2,7 @@
 
 `petri` is a tool for microbial colony counting from Petri dishes photographs. It sits in between a fully automatic program and a manual image labeling software, as local web application for reviewing microbial colony counts in photographs of Petri dishes. A researcher selects the dish, marks points on the image, checks the count and exports a report. The photograph stays on the workstation.
 
-**Project status** · Manual review works on Linux: import, dish outline, markers, autosave and completion. Reports, exports, simulation and the Windows bundle are not implemented yet. The first milestone covers manual review and simulated results on Windows 11. A real detector requires separate evaluation.
+**Project status** · Manual review works on Linux: import, dish outline, markers, autosave, completion, annotated image and printed report. CSV and JSON export, simulation and the Windows bundle are not implemented yet. The first milestone covers manual review and simulated results on Windows 11. A real detector requires separate evaluation.
 
 ## Intended workflow
 

@@ -20,13 +20,17 @@ class ImageInfo:
     height: int
 
 
-def write_derived(
-    original: Path, preview: Path | None = None, full: Path | None = None
-) -> ImageInfo:
-    """Decode an original, apply EXIF orientation once and write display images.
+@dataclass(frozen=True)
+class OrientedImage:
+    """Full-resolution RGB pixels in the canonical frame."""
 
-    Derived files carry no orientation tag, so nothing can apply it again.
-    """
+    pixels: Image.Image
+    icc_profile: bytes | None
+    info: ImageInfo
+
+
+def open_oriented(original: Path) -> OrientedImage:
+    """Decode an original and apply its EXIF orientation. Nothing else may apply it."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", Image.DecompressionBombWarning)
@@ -49,12 +53,21 @@ def write_derived(
         ) from error
 
     info = ImageInfo(extension, orientation, image.width, image.height)
+    return OrientedImage(image, profile, info)
+
+
+def write_derived(
+    original: Path, preview: Path | None = None, full: Path | None = None
+) -> ImageInfo:
+    """Write display images. They carry no orientation tag, so it is never reapplied."""
+    oriented = open_oriented(original)
+    image, profile = oriented.pixels, oriented.icc_profile
     if full:
         _save(image, full, profile, quality=95, subsampling=0)
     if preview:
         image.thumbnail((PREVIEW_EDGE, PREVIEW_EDGE), Image.Resampling.LANCZOS)
         _save(image, preview, profile, quality=88)
-    return info
+    return oriented.info
 
 
 def _to_rgb(image: Image.Image) -> Image.Image:

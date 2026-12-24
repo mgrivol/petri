@@ -65,21 +65,31 @@ class ImageStore:
         self, plate_id: str, file_ref: str, sha256: str, variant: Variant
     ) -> Path:
         """Return a display copy, rebuilding it from the verified original if needed."""
+        self._require(file_ref)
+        target = self._derived(plate_id, variant)
+        if not target.is_file():
+            original = self.verified_original(file_ref, sha256)
+            write_derived(original, **{variant: target})
+        return target
+
+    def verified_original(self, file_ref: str, sha256: str) -> Path:
+        """Return the original after checking that it is still the imported file."""
+        original = self._require(file_ref)
+        with original.open("rb") as source:
+            if hashlib.file_digest(source, "sha256").hexdigest() != sha256:
+                raise Conflict(
+                    "image_changed", "The original photograph has been modified."
+                )
+        return original
+
+    def _require(self, file_ref: str) -> Path:
         original = self._originals / file_ref
         if not original.is_file():
             raise Conflict(
                 "image_missing",
                 "The original photograph is missing from the workspace.",
             )
-        target = self._derived(plate_id, variant)
-        if not target.is_file():
-            with original.open("rb") as source:
-                if hashlib.file_digest(source, "sha256").hexdigest() != sha256:
-                    raise Conflict(
-                        "image_changed", "The original photograph has been modified."
-                    )
-            write_derived(original, **{variant: target})
-        return target
+        return original
 
     def _derived(self, plate_id: str, variant: Variant) -> Path:
         return self._cache / plate_id / f"{variant}.jpg"

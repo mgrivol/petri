@@ -89,8 +89,8 @@ Pin the selected revision and sequence before rendering. Check the original dige
 
 | Output | Content |
 |---|---|
-| Printable report | Reviewed revisions only. Whole annotated image, label, status, source, count, review time and revision. Offer browser printing and Save as PDF. |
-| PNG | Render the full oriented image at canonical resolution in Python. Draw the ROI and active markers. Show the source, status, revision and any confirmed final count. Mark drafts explicitly. |
+| Printable report | Reviewed revisions only. Whole annotated image, label, status, source, count, review time and revision. Use the label and notes frozen with the revision and the same image as the PNG. Offer browser printing and Save as PDF. |
+| PNG | Render the full oriented image at canonical resolution in Python. Draw the ROI and active markers. Show the source, status, revision and any confirmed final count in a strip below the photograph, so the image grows downward and canonical coordinates still apply. Mark drafts explicitly. Refuse an `unstarted` revision. |
 | CSV | One row per selected plate with the chosen revision. Use UTF-8, comma separators, proper quoting and blank unavailable values. Preserve zero. |
 | JSON | One versioned record per saved review with enough data to reproduce the overlay from the matching original. Use `null` for unavailable final counts. |
 

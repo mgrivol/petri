@@ -1,6 +1,7 @@
 import { Alert, Button, Divider, Stack, Text, Title } from "@mantine/core";
-import type { Revision } from "../../api/client";
+import type { Plate, Revision } from "../../api/client";
 import { isLatest, useReview } from "../../state/reviewStore";
+import { ExportActions } from "../report/ExportActions";
 import { CountPanel } from "./CountPanel";
 import { FinishActions } from "./FinishActions";
 import { History } from "./History";
@@ -47,7 +48,7 @@ export function Inspector() {
       {outline ? (
         <OutlinePanel plate={plate} outline={outline} />
       ) : (
-        revision && <ReviewPanel revision={revision} latest={latest} />
+        revision && <ReviewPanel plate={plate} revision={revision} latest={latest} />
       )}
       <Divider />
       <PlateDetails key={plate.id} plate={plate} revision={revision} />
@@ -56,7 +57,8 @@ export function Inspector() {
   );
 }
 
-function ReviewPanel({ revision, latest }: { revision: Revision; latest: boolean }) {
+function ReviewPanel(props: { plate: Plate; revision: Revision; latest: boolean }) {
+  const { plate, revision, latest } = props;
   const startManual = useReview((state) => state.startManual);
   const busy = useReview((state) => state.busy);
 
@@ -78,6 +80,9 @@ function ReviewPanel({ revision, latest }: { revision: Revision; latest: boolean
         <CountPanel revision={revision} />
       )}
       {latest && <FinishActions revision={revision} />}
+      {revision.status !== "unstarted" && (
+        <ExportActions key={revision.id} plate={plate} revision={revision} />
+      )}
     </Stack>
   );
 }

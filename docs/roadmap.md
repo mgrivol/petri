@@ -8,7 +8,8 @@ The sequence below prioritizes a working manual review on the target workstation
 
 - [ ] Collect a few representative smartphone photographs. Record findings for [Q01, Q03 and Q04](open_questions.md#before-the-first-windows-trial).
 - [x] Establish the Linux scaffold and locked dependencies.
-- [ ] Build a minimal viewer with one asymmetric image, an adjustable ROI and a marker. Verify it runs cleanly on Linux and smoke-test launching on Windows 11.
+- [x] Build a minimal viewer with one asymmetric image, an adjustable ROI and a marker. Verify it runs cleanly on Linux.
+- [ ] Smoke-test launching on Windows 11.
 - [x] Check basic rendering responsiveness with synthetic markers.
 
 **Exit criterion** · A known landmark stays aligned in the viewer. Record any unsupported routine image formats and the work needed before the pilot.
@@ -17,8 +18,8 @@ The sequence below prioritizes a working manual review on the target workstation
 
 - [x] Import several photographs, retain their originals and open the active plate.
 - [x] Implement ROI confirmation, manual markers, count breakdown, undo and redo.
-- [ ] Add autosave, recovery, completed revisions, reviewed zero and unreviewable status.
-- [ ] Render an annotated PNG and print preview from a saved revision.
+- [x] Add autosave, recovery, completed revisions, reviewed zero and unreviewable status.
+- [x] Render an annotated PNG and print preview from a saved revision.
 
 **Exit criterion** · A researcher can finish a manual count, restart `petri` and reproduce the annotated result without any processing module.
 
@@ -27,7 +28,7 @@ The sequence below prioritizes a working manual review on the target workstation
 - [ ] Add deterministic simulation fixtures, cancellation, retry and stale-result handling.
 - [ ] Preserve original suggestions and record applied edits separately.
 - [ ] Complete versioned JSON, multi-plate CSV and simulation labeling across outputs.
-- [ ] Exercise interrupted writes, duplicate requests, changed ROIs and corrections to completed reviews.
+- [x] Exercise interrupted writes, duplicate requests, changed ROIs and corrections to completed reviews.
 
 **Exit criterion** · The [example review](data_model.md#matching-example-records) replays to the expected marker IDs and coordinates. The print view, PNG, JSON and CSV agree. An old job cannot alter a newer review.
 

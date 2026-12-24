@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-`petri` is a local web application for reviewing microbial colony counts in photographs of Petri dishes. Manual review works end to end on Linux: projects, import, outline, markers, autosave, completion and correction. **Not implemented:** simulation, annotated PNG, print, CSV and JSON export, the launcher, Windows packaging, and tests for interrupted writes and full disks. `docs/roadmap.md` tracks progress. Update this section when that changes.
+`petri` is a local web application for reviewing microbial colony counts in photographs of Petri dishes. Manual review works end to end on Linux: projects, import, outline, markers, autosave, completion, correction, annotated PNG and printed report. **Not implemented:** simulation, CSV and JSON export, the launcher and Windows packaging. `docs/roadmap.md` tracks progress. Update this section when that changes.
 
 The first milestone covers manual review and *simulated* results from fixed fixtures. Building or validating a real detector is out of scope for it.
 
@@ -55,11 +55,11 @@ npm --prefix frontend run test:unit -- path/to/file.test.ts -t "test name"
 (cd frontend && npx playwright test --project=review -g "T06")   # needs a current build
 ```
 
-No linter has been chosen. The Windows bundle must be built on Windows with PyInstaller (`packaging/windows/petri.spec`).
+Python is formatted with Black (`uv run black backend tests/fixtures/make_images.py`). No linter has been chosen. The Windows bundle must be built on Windows with PyInstaller (`packaging/windows/petri.spec`).
 
 ## Architecture
 
-One Python service (FastAPI, Uvicorn, Pillow, stdlib `sqlite3`) serves both the compiled React/TypeScript/react-konva frontend and `/api` from a single loopback origin. Layout: `backend/src/petri/{api,domain,storage,imaging}`, `frontend/src/{api,domain,state,features}`, `frontend/e2e/`, and `tests/fixtures/` (shared by both languages).
+One Python service (FastAPI, Uvicorn, Pillow, stdlib `sqlite3`) serves both the compiled React/TypeScript/react-konva frontend and `/api` from a single loopback origin. Layout: `backend/src/petri/{api,domain,storage,imaging,reporting}`, `frontend/src/{api,domain,state,features}`, `frontend/e2e/`, and `tests/fixtures/` (shared by both languages).
 
 - **The service owns durable state; the browser owns interaction.** The browser only sees opaque IDs; only the service resolves file paths. View state (zoom, pan, filters, tool) never enters review history or exports.
 - **Domain rules live outside React and Konva.** Geometry and corrections are pure TypeScript functions mirrored in Python. Both implementations must pass the same fixtures.

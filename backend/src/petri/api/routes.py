@@ -3,12 +3,15 @@ from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from petri import __version__
 from petri.api import schemas
 from petri.domain.corrections import Correction
 from petri.domain.geometry import Ellipse
+from petri.errors import Conflict
+from petri.imaging.images import open_oriented
+from petri.reporting.annotate import annotated_png
 from petri.storage.images import ImageStore, Variant
 from petri.storage.repository import Receipt, Repository, Revision, new_id
 
@@ -138,6 +141,26 @@ def create_revision(
 @router.get("/revisions/{revision_id}")
 def get_revision(revision_id: str, repo: Repo) -> schemas.Revision:
     return _revision(repo.revision(revision_id))
+
+
+@router.get(
+    "/revisions/{revision_id}/annotated.png",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}},
+)
+def annotated_image(
+    revision_id: str, sequence: int, repo: Repo, images: Images
+) -> Response:
+    """The full photograph with the outline and markers of one saved version."""
+    plate, revision = repo.snapshot(revision_id, sequence)
+    if revision.row["status"] == "unstarted":
+        raise Conflict("wrong_status", "There is no count to export yet.")
+    original = images.verified_original(plate["file_ref"], plate["sha256"])
+    return Response(
+        annotated_png(open_oriented(original), revision),
+        media_type="image/png",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.post("/revisions/{revision_id}/correct", status_code=201)

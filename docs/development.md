@@ -4,7 +4,7 @@
 
 Linux is the primary development and testing environment. Windows 11 is the target runtime for the end user. Keep paths, line endings, and file handling portable during Linux development, and smoke-test a Windows 11 bundle when sharing a build.
 
-**Implementation status** · The scaffold, the review service and the manual review interface exist, and the commands below work on Linux. Simulation, reporting, the launcher and Windows packaging are not implemented. Nothing has been run on Windows yet.
+**Implementation status** · The scaffold, the review service, the manual review interface, the annotated PNG and the printed report exist, and the commands below work on Linux. Simulation, JSON and CSV export, the launcher and Windows packaging are not implemented. Nothing has been run on Windows yet.
 
 ## Repository layout
 
@@ -17,11 +17,12 @@ Linux is the primary development and testing environment. Windows 11 is the targ
 | `backend/src/petri/domain/` | Geometry and correction replay. Pure, mirrored in TypeScript |
 | `backend/src/petri/storage/` | SQLite repository, numbered migrations and managed image files |
 | `backend/src/petri/imaging/` | Decoding, EXIF orientation and derived display images |
+| `backend/src/petri/reporting/` | Annotated image built from one saved revision |
 | `backend/tests/` | Python unit, service, migration and recovery tests |
 | `frontend/` | Vite application, `package.json` and `package-lock.json` |
 | `frontend/src/domain/` | Outline, viewport and correction functions, without React or Konva |
 | `frontend/src/state/` | Project, review and view stores, and the autosave queue |
-| `frontend/src/features/` | Interface: projects, plates, viewer and inspector |
+| `frontend/src/features/` | Interface: projects, plates, viewer, inspector and report |
 | `frontend/src/api/` | Client and generated API types |
 | `frontend/e2e/` | Playwright workflows against the integrated application |
 | `tests/fixtures/` | Shared synthetic images and expected geometry, correction and export cases |
@@ -29,7 +30,7 @@ Linux is the primary development and testing environment. Windows 11 is the targ
 
 Keep workspaces, real photographs, exports, logs, virtual environments and build products out of version control. Resolve paths with platform APIs. Treat filenames as labels. Use generated IDs for storage.
 
-Planned siblings in `backend/src/petri/` are `simulation/`, `reporting/` and `launcher.py`.
+Planned siblings in `backend/src/petri/` are `simulation/` and `launcher.py`.
 
 ## Toolchain
 
@@ -78,6 +79,8 @@ Development uses the same data directory as a normal run. Set `PETRI_DATA_DIR` t
 ```bash
 PETRI_DATA_DIR=.petri-dev ./dev.sh
 ```
+
+Format Python with `uv run black backend tests/fixtures/make_images.py`.
 
 After changing a request or response schema, run `npm --prefix frontend run api:generate`. After changing the synthetic images, run `uv run python tests/fixtures/make_images.py`.
 

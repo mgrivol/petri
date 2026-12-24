@@ -2,7 +2,7 @@
 
 [petri](../README.md) / `petri/docs/test_plan.md`
 
-These cases define how to verify the [requirements](requirements.md). The checks are planned. Simulated results exercise the review workflow and provide no evidence of detection accuracy.
+These cases define how to verify the [requirements](requirements.md). Automated tests cover the manual parts of T02 to T09 on Linux; simulation, JSON, CSV and the Windows checks are still planned. Simulated results exercise the review workflow and provide no evidence of detection accuracy.
 
 ## Acceptance cases
 

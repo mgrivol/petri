@@ -22,7 +22,7 @@ Allow the side panels to collapse. Keep the active plate, count, source, tool an
 4. **Choose a starting point.** Choose **Count manually** for an empty review. Use **Run simulation** only to test the interface. Review the proposed result before opening it. An empty simulation still requires a review decision.
 5. **Correct markers.** Select **Add**, **Move** or **Remove**. Check the overlay against the photograph. A marker counts once when its center falls inside or on the boundary. An invalid move restores the prior position. Undo reverses the last committed correction.
 6. **Complete the review.** Check the source and total. Choose **Complete review** and wait for save confirmation. Explicitly confirm an empty review to report zero. If the image cannot be assessed, choose **Mark unreviewable** and optionally record why.
-7. **Export.** Check the plate label and revision. Print or save the report as PDF, save an annotated PNG, or select plates for CSV and JSON export. Repeat for the remaining plates. Use **Exit `petri`** to finish.
+7. **Export.** Check the plate label and revision. Choose **Print report** to print it or save it as PDF, choose **Save annotated image** for a PNG, or select plates for CSV and JSON export. Repeat for the remaining plates. Use **Exit `petri`** to finish.
 
 A researcher may inspect the image or switch plates between steps. `petri` must protect pending work before switching. A changed outline starts a fresh review after confirmation. Explain this consequence before applying the change and keep the previous review accessible.
 

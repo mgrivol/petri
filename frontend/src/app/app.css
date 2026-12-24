@@ -124,3 +124,88 @@ body,
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
+
+.report {
+  max-width: 190mm;
+  margin: 0 auto;
+}
+
+.report h1,
+.report p {
+  overflow-wrap: anywhere;
+}
+
+.report p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+
+.report dl {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 4px 24px;
+  margin: 12px 0;
+}
+
+.report dt {
+  font-size: 12px;
+  color: var(--mantine-color-gray-7);
+}
+
+.report dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.report img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto 12px;
+}
+
+@page {
+  margin: 12mm;
+}
+
+/* With a report open, print only the report. The dialog scrolls on screen and must not on paper. */
+@media print {
+  body:has(.report) > #root,
+  .report-dialog .mantine-Modal-overlay,
+  .report-dialog .mantine-Modal-header,
+  .report-dialog .report-controls {
+    display: none;
+  }
+
+  html:has(.report),
+  html:has(.report) body[data-scroll-locked] {
+    height: auto;
+    overflow: visible !important;
+  }
+
+  .report-dialog .mantine-Modal-inner,
+  .report-dialog .mantine-Modal-content {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  .report-dialog .mantine-Modal-body {
+    padding: 0;
+  }
+
+  .report {
+    max-width: none;
+  }
+
+  .report h1,
+  .report dl,
+  .report img {
+    break-inside: avoid;
+  }
+}

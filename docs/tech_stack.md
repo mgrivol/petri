@@ -72,7 +72,7 @@ These are proposed operations. Generate the definitive HTTP contract from the im
 | Check or cancel | Job ID | Return the actual state and any supplied progress. Confirm cancellation before marking it complete. |
 | Accept result | Job ID and expected input identity | Validate the result and create a separate review after explicit acceptance. Reject stale inputs. |
 | Complete review | Revision ID, expected sequence and review decision | Recompute the total from stored edits, validate the status and freeze the snapshot and report metadata in one transaction. |
-| Export | Format and a saved revision and sequence for each selected plate | Read a consistent snapshot. Reject missing or mismatched versions and explain affected plates. |
+| Export | Format and a saved revision and sequence for each selected plate | Read a consistent snapshot. Reject missing or mismatched versions and explain affected plates. The PNG is `GET /api/revisions/{id}/annotated.png?sequence=N`; the interface saves pending edits before asking for it. |
 
 ### Simulation boundary
 

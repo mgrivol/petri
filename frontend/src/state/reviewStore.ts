@@ -45,6 +45,8 @@ interface ReviewStore {
   undo(): void;
   redo(): void;
   flush(): Promise<boolean>;
+  /** Save pending edits and name the version an export should be based on. */
+  savedVersion(): Promise<{ revision: Revision; sequence: number }>;
 }
 
 let queue: SaveQueue | null = null;
@@ -254,6 +256,14 @@ export const useReview = create<ReviewStore>()((set, get) => {
       if (next && isEditable(get())) setApplied([...applied, next], undone.slice(0, -1));
     },
     flush: async () => (queue ? queue.flush() : true),
+    async savedVersion() {
+      const { revision, flush } = get();
+      if (!(await flush())) throw new Error("Save the pending edits first.");
+      if (!revision || get().revision?.id !== revision.id) {
+        throw new Error("Another review was opened. Try again.");
+      }
+      return { revision, sequence: queue?.sequence ?? revision.save_sequence };
+    },
   };
 });
 
