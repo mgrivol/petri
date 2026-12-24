@@ -31,6 +31,8 @@ interface ReviewStore {
   state: ReviewState;
   save: SaveStatus;
   busy: boolean;
+  /** Revision being exported. Changing it meanwhile could make the export fail. */
+  exporting: string | null;
   error: Problem | null;
 
   open(plate: Plate | null, revisionId?: string): Promise<void>;
@@ -143,6 +145,7 @@ export const useReview = create<ReviewStore>()((set, get) => {
     state: EMPTY,
     save: { state: "saved" },
     busy: false,
+    exporting: null,
     error: null,
 
     async open(plate, revisionId) {

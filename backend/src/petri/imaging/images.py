@@ -37,7 +37,7 @@ def open_oriented(original: Path) -> OrientedImage:
             with Image.open(original, formats=["JPEG", "PNG"]) as source:
                 extension = ".png" if source.format == "PNG" else ".jpg"
                 orientation = source.getexif().get(ORIENTATION_TAG)
-                profile = source.info.get("icc_profile")
+                profile = _rgb_profile(source.info.get("icc_profile"))
                 image = _to_rgb(ImageOps.exif_transpose(source))
     except Image.UnidentifiedImageError as error:
         raise Invalid(
@@ -68,6 +68,12 @@ def write_derived(
         image.thumbnail((PREVIEW_EDGE, PREVIEW_EDGE), Image.Resampling.LANCZOS)
         _save(image, preview, profile, quality=88)
     return oriented.info
+
+
+def _rgb_profile(profile: bytes | None) -> bytes | None:
+    """Drop a gray or CMYK profile, which would misdescribe the converted pixels."""
+    # The ICC header names the color space of the pixels in bytes 16 to 19.
+    return profile if profile and profile[16:20] == b"RGB " else None
 
 
 def _to_rgb(image: Image.Image) -> Image.Image:

@@ -6,6 +6,8 @@ import pytest
 from conftest import IMAGES
 from PIL import Image
 
+from petri.imaging.images import open_oriented
+
 LANDMARKS = {(20, 15): (255, 0, 0), (100, 20): (0, 255, 0), (30, 60): (0, 0, 255)}
 
 
@@ -90,3 +92,21 @@ def test_missing_and_modified_originals_are_identified(
 def test_cache_can_be_cleared(client, plate, settings):
     shutil.rmtree(settings.cache)
     assert client.get(f"/api/plates/{plate['id']}/image/preview").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("mode", "format", "space", "kept"),
+    [
+        ("RGB", "JPEG", b"RGB ", True),
+        ("CMYK", "JPEG", b"CMYK", False),
+        ("L", "PNG", b"GRAY", False),
+    ],
+)
+def test_only_an_rgb_color_profile_is_kept(tmp_path, mode, format, space, kept):
+    # A profile header names its color space at byte 16.
+    profile = bytes(16) + space + bytes(108)
+    original = tmp_path / "original"
+    Image.new(mode, (20, 16)).save(original, format, icc_profile=profile)
+    oriented = open_oriented(original)
+    assert oriented.pixels.mode == "RGB"
+    assert oriented.icc_profile == (profile if kept else None)

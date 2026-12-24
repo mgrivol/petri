@@ -20,7 +20,8 @@ export function ExportActions({ plate, revision }: { plate: Plate; revision: Rev
   // An export refused because of unsaved edits can go ahead once they are saved.
   const saveState = useReview((state) => state.save.state);
   useEffect(() => {
-    if (saveState === "saved") setError(null);
+    if (saveState !== "saved") return;
+    setError((current) => (current?.code === "pending_edits" ? null : current));
   }, [saveState]);
 
   const run = async (
@@ -29,6 +30,7 @@ export function ExportActions({ plate, revision }: { plate: Plate; revision: Rev
   ) => {
     setWorking(kind);
     setError(null);
+    useReview.setState({ exporting: revision.id });
     try {
       const saved = await savedVersion();
       use(await annotatedImage(saved.revision.id, saved.sequence), saved);
@@ -36,6 +38,8 @@ export function ExportActions({ plate, revision }: { plate: Plate; revision: Rev
       setError(toProblem(failure));
     } finally {
       setWorking(null);
+      // Another plate may have started its own export since.
+      if (useReview.getState().exporting === revision.id) useReview.setState({ exporting: null });
     }
   };
 

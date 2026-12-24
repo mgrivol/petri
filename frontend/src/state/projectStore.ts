@@ -8,6 +8,7 @@ import {
   type Project,
 } from "../api/client";
 import type { Problem } from "../i18n";
+import { recall, remember } from "./browserStorage";
 import { setReviewListener, useReview } from "./reviewStore";
 import { useView } from "./viewStore";
 
@@ -88,7 +89,8 @@ export const useProject = create<ProjectStore>()((set, get) => {
       report(async () => {
         const projects = await unwrap(api.GET("/api/projects"));
         set({ projects });
-        const last = projects.find((item) => item.id === localStorage.getItem(LAST_PROJECT));
+        const lastId = recall(LAST_PROJECT);
+        const last = projects.find((item) => item.id === lastId);
         if (last && !get().project) await get().openProject(last);
       }),
 
@@ -99,7 +101,7 @@ export const useProject = create<ProjectStore>()((set, get) => {
 
     openProject: (project) =>
       report(async () => {
-        localStorage.setItem(LAST_PROJECT, project.id);
+        remember(LAST_PROJECT, project.id);
         set({ project, plates: [], failures: [] });
         await reloadPlates();
         await show(get().plates[0] ?? null);
@@ -107,7 +109,7 @@ export const useProject = create<ProjectStore>()((set, get) => {
 
     closeProject: () =>
       leavingPlate(async () => {
-        localStorage.removeItem(LAST_PROJECT);
+        remember(LAST_PROJECT, null);
         await show(null);
         set({ project: null, plates: [], projects: null });
         await get().start();

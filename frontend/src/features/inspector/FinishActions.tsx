@@ -8,6 +8,7 @@ type Dialog = "zero" | "unreviewable" | "outline" | null;
 
 export function FinishActions({ revision }: { revision: Revision }) {
   const { state, busy, complete, markUnreviewable, correct, setOutline } = useReview();
+  const exporting = useReview((store) => store.exporting === revision.id);
   const t = useMessages();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [reason, setReason] = useState("");
@@ -20,23 +21,33 @@ export function FinishActions({ revision }: { revision: Revision }) {
       {revision.status === "draft" && (
         <Button
           loading={busy}
+          disabled={exporting}
           onClick={() => (state.counts.current === 0 ? setDialog("zero") : void complete(false))}
         >
           {t.finish.complete}
         </Button>
       )}
       {frozen ? (
-        <Button variant="default" loading={busy} onClick={() => void correct()}>
+        <Button
+          variant="default"
+          loading={busy}
+          disabled={exporting}
+          onClick={() => void correct()}
+        >
           {t.finish.correct}
         </Button>
       ) : (
-        <Button variant="default" disabled={busy} onClick={() => setDialog("unreviewable")}>
+        <Button
+          variant="default"
+          disabled={busy || exporting}
+          onClick={() => setDialog("unreviewable")}
+        >
           {t.finish.unreviewable}
         </Button>
       )}
       <Button
         variant="subtle"
-        disabled={busy}
+        disabled={busy || exporting}
         onClick={() => (hasWork ? setDialog("outline") : setOutline(revision.roi))}
       >
         {t.finish.changeOutline}

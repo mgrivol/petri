@@ -372,6 +372,70 @@ test("nothing is exported while the review is being completed", async ({ page })
   await expect(button(page, "Print report")).toBeEnabled();
 });
 
+test("a review cannot be changed while it is being exported", async ({ page }) => {
+  await newProject(page);
+  await startManualCount(page);
+  await tool(page, "Add");
+  await clickAt(page, LANDMARK);
+  await saved(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/annotated.png*", async (route) => {
+    await answered;
+    await route.continue();
+  });
+  const changes = ["Complete review", "Mark unreviewable", "Change outline"];
+  const download = page.waitForEvent("download");
+  await button(page, "Save draft image").click();
+  for (const name of changes) await expect(button(page, name)).toBeDisabled();
+  answer();
+  await download;
+  for (const name of changes) await expect(button(page, name)).toBeEnabled();
+});
+
+test("saving clears only an export problem that saving solves", async ({ page }) => {
+  await newProject(page);
+  await startManualCount(page);
+  await tool(page, "Add");
+  const refused = page.getByRole("alert").filter({ hasText: "Nothing was exported" });
+
+  await page.route("**/edits", (route) => route.abort());
+  await clickAt(page, LANDMARK);
+  await button(page, "Save draft image").click();
+  await expect(refused).toContainText("Save the pending edits first.");
+  await page.unroute("**/edits");
+  await clickAt(page, { x: 500, y: 500 });
+  await saved(page);
+  await expect(refused).toHaveCount(0);
+
+  const missing = { code: "image_missing", message: "The original photograph is missing." };
+  await page.route("**/annotated.png*", (route) => route.fulfill({ status: 409, json: missing }));
+  await button(page, "Save draft image").click();
+  await expect(refused).toContainText(missing.message);
+  const edited = page.waitForResponse("**/edits");
+  await clickAt(page, { x: 600, y: 500 });
+  await edited;
+  await saved(page);
+  await expect(refused).toContainText(missing.message);
+});
+
+test("a browser that blocks site storage can still be used", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Access is denied for this document.", "SecurityError");
+      },
+    });
+  });
+  await newProject(page);
+  await startManualCount(page);
+  await language(page, "PT");
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  await button(page, "Projetos").click();
+  await expect(page.getByLabel("Novo projeto")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("leaving a plate during an export keeps the download and drops the report", async ({
   page,
 }) => {

@@ -7,6 +7,7 @@ import {
   type Messages,
   type Problem,
 } from "../i18n";
+import { recall, remember } from "./browserStorage";
 
 const STORAGE_KEY = "petri.language";
 
@@ -17,9 +18,9 @@ interface LanguageStore {
 
 /** Interface language, remembered in this browser. Never part of a review. */
 export const useLanguage = create<LanguageStore>()((set) => ({
-  language: pickLanguage(localStorage.getItem(STORAGE_KEY), navigator.languages),
+  language: pickLanguage(recall(STORAGE_KEY), navigator.languages),
   setLanguage(language) {
-    localStorage.setItem(STORAGE_KEY, language);
+    remember(STORAGE_KEY, language);
     set({ language });
   },
 }));
