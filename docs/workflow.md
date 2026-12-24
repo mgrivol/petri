@@ -14,6 +14,8 @@ This is the intended review workflow. Control names are proposed. The initial tr
 
 Allow the side panels to collapse. Keep the active plate, count, source, tool and save state visible when they do. Display **Simulated** beside the total for any review based on test data. Show progress separately from the review status.
 
+The **EN | PT** switch in the header and on the project page changes the interface language at any time without affecting the open review. This document uses the English control names.
+
 ## Review a plate
 
 1. **Open a project.** Launch `petri` (e.g., from a Windows shortcut or local launcher). Create a project or reopen one. Select photographs or drop them into the plate list. A failed import identifies the file and leaves the others available.

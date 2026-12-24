@@ -51,6 +51,7 @@ The diagram shows module dependencies within one installation. The browser excha
 | Working review and pending saves | Per-review client state until acknowledged |
 | Undo and redo | Active review session. Persist the resulting corrections separately. |
 | Zoom, pan, filters, hover and tool choice | View state excluded from review history and exports |
+| Interface language | Browser `localStorage`, excluded from reviews and structured exports |
 | Live gesture | Konva references until the gesture ends |
 
 Use a viewport-sized stage with three logical layers for the background, marker set and selection or ROI controls. Disable hit testing on the background. Apply CSS brightness and contrast to the image surface alone. Keep marker strokes and hit targets legible in screen pixels.

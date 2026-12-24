@@ -3,11 +3,13 @@ import { useEffect, useState, type DragEvent } from "react";
 import { Inspector } from "../features/inspector/Inspector";
 import { SaveIndicator } from "../features/inspector/SaveIndicator";
 import { SourceBadge } from "../features/inspector/SourceBadge";
+import { LanguageSwitch } from "../features/language/LanguageSwitch";
 import { PlateList } from "../features/plates/PlateList";
 import { ProjectPicker } from "../features/projects/ProjectPicker";
 import { Toolbar } from "../features/viewer/Toolbar";
 import { Viewer } from "../features/viewer/Viewer";
 import { useShortcuts } from "../features/viewer/useShortcuts";
+import { useDescribe, useMessages } from "../state/languageStore";
 import { useProject } from "../state/projectStore";
 import { hasPendingEdits, useReview } from "../state/reviewStore";
 import { useView } from "../state/viewStore";
@@ -29,6 +31,8 @@ export function App() {
 }
 
 function Workspace() {
+  const t = useMessages();
+  const describe = useDescribe();
   const [showPlates, setShowPlates] = useState(true);
   const [showInspector, setShowInspector] = useState(true);
   const [dropping, setDropping] = useState(false);
@@ -58,9 +62,16 @@ function Workspace() {
       <Header
         panels={
           <>
-            <PanelToggle label="plate list" shown={showPlates} toggle={setShowPlates} icon="◧" />
             <PanelToggle
-              label="inspector"
+              show={t.header.showPlates}
+              hide={t.header.hidePlates}
+              shown={showPlates}
+              toggle={setShowPlates}
+              icon="◧"
+            />
+            <PanelToggle
+              show={t.header.showInspector}
+              hide={t.header.hideInspector}
               shown={showInspector}
               toggle={setShowInspector}
               icon="◨"
@@ -69,21 +80,21 @@ function Workspace() {
         }
       />
       {showPlates && (
-        <nav aria-label="Plates">
+        <nav aria-label={t.header.plates}>
           <PlateList />
         </nav>
       )}
       <main>
         {error && (
           <Alert color="red" role="alert">
-            {error}
+            {describe(error)}
           </Alert>
         )}
         <Toolbar />
         <Viewer />
       </main>
       {showInspector && (
-        <aside aria-label="Inspector">
+        <aside aria-label={t.header.inspector}>
           <Inspector />
         </aside>
       )}
@@ -94,6 +105,7 @@ function Workspace() {
 
 /** Keeps plate, count, source, tool and save state visible when panels are collapsed. */
 function Header({ panels }: { panels: React.ReactNode }) {
+  const t = useMessages();
   const project = useProject((state) => state.project);
   const closeProject = useProject((state) => state.closeProject);
   const { plate, revision, state } = useReview();
@@ -103,7 +115,7 @@ function Header({ panels }: { panels: React.ReactNode }) {
   return (
     <header>
       <Button variant="subtle" size="compact-sm" onClick={() => void closeProject()}>
-        Projects
+        {t.header.projects}
       </Button>
       <div className="header-title">
         <Text fw={600} truncate>
@@ -115,23 +127,25 @@ function Header({ panels }: { panels: React.ReactNode }) {
         <Group gap="xs" wrap="nowrap">
           {counting && revision.status !== "unreviewable" && (
             <Badge variant="outline" color="dark" tt="none">
-              Count {state.counts.current}
+              {t.header.count(state.counts.current)}
             </Badge>
           )}
           <SourceBadge source={revision?.source ?? null} />
           <Badge variant="outline" color="gray" tt="none">
-            Tool: {tool}
+            {t.header.tool(t.toolbar.tools[tool])}
           </Badge>
           <SaveIndicator />
         </Group>
       )}
+      <LanguageSwitch />
       {panels}
     </header>
   );
 }
 
 function PanelToggle(props: {
-  label: string;
+  show: string;
+  hide: string;
   shown: boolean;
   toggle: (shown: boolean) => void;
   icon: string;
@@ -139,9 +153,9 @@ function PanelToggle(props: {
   return (
     <ActionIcon
       variant={props.shown ? "light" : "default"}
-      aria-label={`Show ${props.label}`}
+      aria-label={props.show}
       aria-pressed={props.shown}
-      title={`${props.shown ? "Hide" : "Show"} ${props.label}`}
+      title={props.shown ? props.hide : props.show}
       onClick={() => props.toggle(!props.shown)}
     >
       {props.icon}
@@ -150,23 +164,24 @@ function PanelToggle(props: {
 }
 
 function UnsavedDialog() {
+  const t = useMessages();
   const blocked = useProject((state) => state.blocked);
   const resolve = useProject((state) => state.resolveBlocked);
   return (
     <Modal
       opened={blocked !== null}
       onClose={() => void resolve("stay")}
-      title="Some edits are not saved"
+      title={t.unsaved.title}
     >
-      <Text mb="md">Leaving this review now would lose the edits that could not be saved.</Text>
+      <Text mb="md">{t.unsaved.body}</Text>
       <Group justify="flex-end">
         <Button variant="subtle" color="red" onClick={() => void resolve("discard")}>
-          Discard edits
+          {t.unsaved.discard}
         </Button>
         <Button variant="default" onClick={() => void resolve("stay")}>
-          Stay here
+          {t.unsaved.stay}
         </Button>
-        <Button onClick={() => void resolve("retry")}>Retry saving</Button>
+        <Button onClick={() => void resolve("retry")}>{t.unsaved.retry}</Button>
       </Group>
     </Modal>
   );

@@ -2,7 +2,7 @@
 
 [petri](../README.md) / `petri/docs/test_plan.md`
 
-These cases define how to verify the [requirements](requirements.md). Automated tests cover the manual parts of T02 to T09 on Linux; simulation, JSON, CSV and the Windows checks are still planned. Simulated results exercise the review workflow and provide no evidence of detection accuracy.
+These cases define how to verify the [requirements](requirements.md). Automated tests cover T14 and the manual parts of T02 to T09 on Linux; simulation, JSON, CSV and the Windows checks are still planned. Simulated results exercise the review workflow and provide no evidence of detection accuracy.
 
 ## Acceptance cases
 
@@ -23,6 +23,7 @@ Use synthetic images and fixed marker sets for repeatable checks. Use representa
 | T11 | NFR-06 | Optional: run the performance experiment below if slowdowns appear. | Record measurements informally and investigate noticeable lag. |
 | T12 | FR-15, NFR-03, NFR-07 | Back up, migrate and restore a disposable project. Repeat with a missing or modified original. | Restored reviews reproduce the original results. `petri` identifies the broken reference and prevents a misleading export. |
 | T13 | FR-01, FR-02, NFR-01 | Inspect the listener, test rejected foreign origins and invalid workspace IDs, and submit a state change without its session token. | Service binds only to loopback. Invalid requests make no changes and expose no local files. |
+| T14 | FR-18 | Start in a browser set to Brazilian Portuguese, switch language and reload. Switch during a review with undone edits, unsaved notes and an error on screen. Print a report and export the image in both languages. Enter an outline value with a decimal comma. | The first language follows the browser and the choice survives a reload. Edits, redo and notes are kept, and visible messages change language. The report is translated and the PNG is identical in both languages. |
 
 ## Test layers
 

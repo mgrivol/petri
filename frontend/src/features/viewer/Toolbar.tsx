@@ -1,18 +1,15 @@
 import { Button, Group, Popover, SegmentedControl, Slider, Stack, Text } from "@mantine/core";
 import { useShallow } from "zustand/react/shallow";
+import { useMessages } from "../../state/languageStore";
 import { isEditable, useReview } from "../../state/reviewStore";
 import { overlaysHidden, useView, type Tool } from "../../state/viewStore";
 
 export const VIEWER_ID = "viewer";
 
-const TOOLS: Array<{ value: Tool; label: string }> = [
-  { value: "pan", label: "Pan" },
-  { value: "add", label: "Add" },
-  { value: "move", label: "Move" },
-  { value: "remove", label: "Remove" },
-];
+const TOOLS: Tool[] = ["pan", "add", "move", "remove"];
 
 export function Toolbar() {
+  const t = useMessages();
   // Not the viewport: it changes on every frame of a pan or zoom.
   const tool = useView((state) => state.tool);
   const hidden = useView((state) => state.hidden);
@@ -28,7 +25,7 @@ export function Toolbar() {
     <div
       className="toolbar"
       role="toolbar"
-      aria-label="Viewer tools"
+      aria-label={t.toolbar.label}
       onClick={(event) => {
         // After a mouse click, hand the keyboard to the viewer so Space pans
         // instead of pressing the button again. Keyboard users keep their place.
@@ -40,47 +37,51 @@ export function Toolbar() {
     >
       <SegmentedControl
         size="xs"
-        aria-label="Tool"
+        aria-label={t.toolbar.tool}
         value={tool}
         onChange={(next) => setTool(next as Tool)}
-        data={TOOLS.map((item) => ({ ...item, disabled: item.value !== "pan" && !canEdit }))}
+        data={TOOLS.map((value) => ({
+          value,
+          label: t.toolbar.tools[value],
+          disabled: value !== "pan" && !canEdit,
+        }))}
       />
       <Button.Group>
         <Button
           size="xs"
           variant="default"
-          title="Undo (Ctrl+Z)"
+          title={t.toolbar.undoHint}
           disabled={!canEdit || applied.length === 0}
           onClick={undo}
         >
-          Undo
+          {t.toolbar.undo}
         </Button>
         <Button
           size="xs"
           variant="default"
-          title="Redo (Ctrl+Y)"
+          title={t.toolbar.redoHint}
           disabled={!canEdit || undone.length === 0}
           onClick={redo}
         >
-          Redo
+          {t.toolbar.redo}
         </Button>
       </Button.Group>
       <Button.Group>
         <Button
           size="xs"
           variant="default"
-          aria-label="Zoom out"
+          aria-label={t.toolbar.zoomOut}
           onClick={() => zoomBy(1 / 1.4)}
         >
           −
         </Button>
-        <Button size="xs" variant="default" title="Fit the photograph" onClick={fit}>
-          Fit
+        <Button size="xs" variant="default" title={t.toolbar.fitHint} onClick={fit}>
+          {t.toolbar.fit}
         </Button>
         <Button
           size="xs"
           variant="default"
-          title="One image pixel per screen pixel"
+          title={t.toolbar.actualSizeHint}
           onClick={() => zoomTo(1 / window.devicePixelRatio)}
         >
           1:1
@@ -88,7 +89,7 @@ export function Toolbar() {
         <Button
           size="xs"
           variant="default"
-          aria-label="Zoom in"
+          aria-label={t.toolbar.zoomIn}
           onClick={() => zoomBy(1.4)}
         >
           +
@@ -99,10 +100,10 @@ export function Toolbar() {
         size="xs"
         variant={hidden ? "filled" : "default"}
         aria-pressed={hidden}
-        title="Hold H to hide them briefly"
+        title={t.toolbar.hideHint}
         onClick={() => useView.setState({ hidden: !hidden })}
       >
-        Hide overlays
+        {t.toolbar.hide}
       </Button>
       <DisplayMenu />
     </div>
@@ -110,15 +111,17 @@ export function Toolbar() {
 }
 
 function ZoomLevel() {
+  const t = useMessages();
   const scale = useView((state) => state.view.scale);
   return (
-    <Text size="xs" w={48} ta="right" aria-label="Zoom level">
+    <Text size="xs" w={48} ta="right" aria-label={t.toolbar.zoomLevel}>
       {Math.round(scale * window.devicePixelRatio * 100)}%
     </Text>
   );
 }
 
 function DisplayMenu() {
+  const t = useMessages();
   const { markerSize, markerOpacity, brightness, contrast, reset } = useView(
     useShallow(({ markerSize, markerOpacity, brightness, contrast, reset }) => ({
       markerSize,
@@ -132,14 +135,20 @@ function DisplayMenu() {
     <Popover position="bottom-end" trapFocus>
       <Popover.Target>
         <Button size="xs" variant="default">
-          Display
+          {t.toolbar.display}
         </Button>
       </Popover.Target>
       <Popover.Dropdown w={260}>
         <Stack gap="sm">
-          <Setting label="Marker size" name="markerSize" value={markerSize} min={10} max={48} />
           <Setting
-            label="Marker opacity"
+            label={t.toolbar.markerSize}
+            name="markerSize"
+            value={markerSize}
+            min={10}
+            max={48}
+          />
+          <Setting
+            label={t.toolbar.markerOpacity}
             name="markerOpacity"
             value={markerOpacity}
             min={20}
@@ -147,17 +156,29 @@ function DisplayMenu() {
           />
           <div>
             <Text size="sm" fw={600}>
-              Display only
+              {t.toolbar.displayOnly}
             </Text>
             <Text size="xs" c="dimmed">
-              Changes how the photograph looks here, not the image or the count.
+              {t.toolbar.displayOnlyHint}
             </Text>
           </div>
-          <Setting label="Brightness" name="brightness" value={brightness} min={40} max={250} />
-          <Setting label="Contrast" name="contrast" value={contrast} min={40} max={250} />
+          <Setting
+            label={t.toolbar.brightness}
+            name="brightness"
+            value={brightness}
+            min={40}
+            max={250}
+          />
+          <Setting
+            label={t.toolbar.contrast}
+            name="contrast"
+            value={contrast}
+            min={40}
+            max={250}
+          />
           <Group justify="flex-end">
             <Button size="xs" variant="default" onClick={reset}>
-              Reset view
+              {t.toolbar.resetView}
             </Button>
           </Group>
         </Stack>

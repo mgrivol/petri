@@ -1,12 +1,13 @@
 import { create } from "zustand";
 import {
   api,
-  errorMessage,
   importPlate,
+  toProblem,
   unwrap,
   type Plate,
   type Project,
 } from "../api/client";
+import type { Problem } from "../i18n";
 import { setReviewListener, useReview } from "./reviewStore";
 import { useView } from "./viewStore";
 
@@ -14,7 +15,7 @@ const LAST_PROJECT = "petri.lastProject";
 
 export interface ImportFailure {
   filename: string;
-  reason: string;
+  problem: Problem;
 }
 
 interface ProjectStore {
@@ -23,7 +24,7 @@ interface ProjectStore {
   plates: Plate[];
   importing: { done: number; total: number } | null;
   failures: ImportFailure[];
-  error: string | null;
+  error: Problem | null;
   /** A plate or project change waiting for a decision about unsaved edits. */
   blocked: (() => Promise<void>) | null;
 
@@ -56,7 +57,7 @@ export const useProject = create<ProjectStore>()((set, get) => {
     try {
       await work();
     } catch (error) {
-      set({ error: errorMessage(error) });
+      set({ error: toProblem(error) });
     }
   }
 
@@ -124,7 +125,7 @@ export const useProject = create<ProjectStore>()((set, get) => {
           first ??= plate;
           set((state) => ({ plates: [...state.plates, plate] }));
         } catch (error) {
-          failures.push({ filename: file.name, reason: errorMessage(error) });
+          failures.push({ filename: file.name, problem: toProblem(error) });
         }
       }
       set({ importing: null, failures });

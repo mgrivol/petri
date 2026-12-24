@@ -1,10 +1,12 @@
 import { Stack, Text, Textarea, TextInput, Title } from "@mantine/core";
 import { useState } from "react";
 import type { Plate, Revision } from "../../api/client";
+import { useMessages } from "../../state/languageStore";
 import { useProject } from "../../state/projectStore";
 
 export function PlateDetails({ plate, revision }: { plate: Plate; revision: Revision | null }) {
   const updatePlate = useProject((state) => state.updatePlate);
+  const t = useMessages();
   const [label, setLabel] = useState(plate.label);
   const [notes, setNotes] = useState(plate.notes);
   const recorded = revision?.label;
@@ -12,10 +14,10 @@ export function PlateDetails({ plate, revision }: { plate: Plate; revision: Revi
   return (
     <Stack gap="xs">
       <Title order={2} size="h4">
-        Plate
+        {t.details.title}
       </Title>
       <TextInput
-        label="Identifier"
+        label={t.details.identifier}
         maxLength={200}
         value={label}
         onChange={(event) => setLabel(event.currentTarget.value)}
@@ -26,7 +28,7 @@ export function PlateDetails({ plate, revision }: { plate: Plate; revision: Revi
         }}
       />
       <Textarea
-        label="Notes"
+        label={t.common.notes}
         autosize
         minRows={2}
         maxLength={5000}
@@ -38,12 +40,11 @@ export function PlateDetails({ plate, revision }: { plate: Plate; revision: Revi
       />
       {recorded != null && (recorded !== plate.label || revision?.notes !== plate.notes) && (
         <Text size="xs" c="dimmed">
-          This finished review keeps the identifier “{recorded}” and the notes it was completed
-          with.
+          {t.details.recorded(recorded)}
         </Text>
       )}
       <Text size="xs" c="dimmed">
-        {plate.filename} · {plate.width} × {plate.height} pixels
+        {t.details.file(plate.filename, plate.width, plate.height)}
       </Text>
     </Stack>
   );

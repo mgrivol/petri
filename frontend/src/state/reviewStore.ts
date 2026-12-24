@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import {
   api,
-  errorMessage,
+  CodedError,
   once,
+  toProblem,
   unwrap,
   unwrapRevision,
   type Plate,
@@ -11,6 +12,7 @@ import {
 } from "../api/client";
 import { replay, type Correction, type Marker, type ReviewState } from "../domain/corrections";
 import { contains, defaultRoi, sameRoi, type Ellipse, type Point } from "../domain/roi";
+import type { Problem } from "../i18n";
 import { SaveQueue, type SaveStatus } from "./saveQueue";
 
 const EMPTY: ReviewState = {
@@ -29,7 +31,7 @@ interface ReviewStore {
   state: ReviewState;
   save: SaveStatus;
   busy: boolean;
-  error: string | null;
+  error: Problem | null;
 
   open(plate: Plate | null, revisionId?: string): Promise<void>;
   setOutline(outline: Ellipse | null): void;
@@ -48,6 +50,8 @@ interface ReviewStore {
   /** Save pending edits and name the version an export should be based on. */
   savedVersion(): Promise<{ revision: Revision; sequence: number }>;
 }
+
+const pendingEdits = () => new CodedError("pending_edits", "Save the pending edits first.");
 
 let queue: SaveQueue | null = null;
 /** Called after a change that the plate list should reflect. */
@@ -110,7 +114,7 @@ export const useReview = create<ReviewStore>()((set, get) => {
     if (!plate || busy) return;
     set({ busy: true, error: null });
     try {
-      if (!(await get().flush())) throw new Error("Save the pending edits first.");
+      if (!(await get().flush())) throw pendingEdits();
       const sequence = queue?.sequence ?? revision?.save_sequence ?? 0;
       const next = await once(`${action}:${plate.id}:${revision?.id}:${sequence}`, (requestId) =>
         send(requestId, sequence),
@@ -121,7 +125,7 @@ export const useReview = create<ReviewStore>()((set, get) => {
       }
       onReviewChanged();
     } catch (error) {
-      set({ error: errorMessage(error) });
+      set({ error: toProblem(error) });
     } finally {
       set({ busy: false });
     }
@@ -163,7 +167,7 @@ export const useReview = create<ReviewStore>()((set, get) => {
         show(revision);
         set({ history, outline: revision ? null : defaultRoi(plate) });
       } catch (error) {
-        if (request === openCount) set({ error: errorMessage(error) });
+        if (request === openCount) set({ error: toProblem(error) });
       } finally {
         if (request === openCount) set({ busy: false });
       }
@@ -258,9 +262,9 @@ export const useReview = create<ReviewStore>()((set, get) => {
     flush: async () => (queue ? queue.flush() : true),
     async savedVersion() {
       const { revision, flush } = get();
-      if (!(await flush())) throw new Error("Save the pending edits first.");
+      if (!(await flush())) throw pendingEdits();
       if (!revision || get().revision?.id !== revision.id) {
-        throw new Error("Another review was opened. Try again.");
+        throw new CodedError("review_changed", "Another review was opened. Try again.");
       }
       return { revision, sequence: queue?.sequence ?? revision.save_sequence };
     },

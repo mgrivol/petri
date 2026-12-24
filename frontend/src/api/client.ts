@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import type { Problem } from "../i18n";
 import type { components, paths } from "./schema.gen";
 
 type Schemas = components["schemas"];
@@ -12,14 +13,24 @@ export type Status = RevisionSummary["status"];
 
 export const api = createClient<paths>();
 
-export class ApiError extends Error {
+/** A failure the interface can explain. `message` is English; `code` finds its translation. */
+export class CodedError extends Error {
   constructor(
-    /** HTTP status, or 0 when no answer arrived and the outcome is unknown. */
-    readonly status: number,
     readonly code: string,
     message: string,
   ) {
     super(message);
+  }
+}
+
+export class ApiError extends CodedError {
+  constructor(
+    /** HTTP status, or 0 when no answer arrived and the outcome is unknown. */
+    readonly status: number,
+    code: string,
+    message: string,
+  ) {
+    super(code, message);
   }
 
   /** The service understood and refused the request, so repeating it cannot help. */
@@ -99,5 +110,7 @@ export async function once<T>(action: string, send: (requestId: string) => Promi
   }
 }
 
-export const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
+export const toProblem = (error: unknown): Problem => ({
+  code: error instanceof CodedError ? error.code : "unexpected",
+  message: error instanceof Error ? error.message : String(error),
+});

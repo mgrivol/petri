@@ -3,6 +3,8 @@ import type { ImageSize, Point } from "../domain/roi";
 import { fit, zoomAt, type Viewport } from "../domain/viewport";
 
 export type Tool = "pan" | "add" | "move" | "remove";
+/** Names a message in the catalogs. */
+export type Notice = "outside" | "outside_returned";
 
 const DISPLAY = { brightness: 100, contrast: 100 };
 
@@ -24,7 +26,7 @@ interface ViewState {
   markerOpacity: number;
   brightness: number;
   contrast: number;
-  notice: string | null;
+  notice: Notice | null;
 
   setStage(stage: ImageSize): void;
   showImage(image: ImageSize | null): void;
@@ -33,7 +35,7 @@ interface ViewState {
   zoomTo(scale: number, anchor?: Point): void;
   panTo(x: number, y: number): void;
   setTool(tool: Tool): void;
-  notify(notice: string | null): void;
+  notify(notice: Notice | null): void;
 }
 
 const center = (stage: ImageSize): Point => ({ x: stage.width / 2, y: stage.height / 2 });

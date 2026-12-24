@@ -1,14 +1,18 @@
 import { Alert, Button, Stack, Title } from "@mantine/core";
 import { useEffect, useState } from "react";
-import { annotatedImage, errorMessage, type Plate, type Revision } from "../../api/client";
+import { annotatedImage, toProblem, type Plate, type Revision } from "../../api/client";
+import type { Problem } from "../../i18n";
+import { useDescribe, useMessages } from "../../state/languageStore";
 import { useReview } from "../../state/reviewStore";
 import { exportName } from "./exportName";
 import { ReportView } from "./ReportView";
 
 export function ExportActions({ plate, revision }: { plate: Plate; revision: Revision }) {
   const savedVersion = useReview((state) => state.savedVersion);
+  const t = useMessages();
+  const describe = useDescribe();
   const [working, setWorking] = useState<"image" | "report" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Problem | null>(null);
   const [report, setReport] = useState<{ image: string; sequence: number } | null>(null);
   useEffect(() => () => void (report && URL.revokeObjectURL(report.image)), [report]);
 
@@ -28,7 +32,7 @@ export function ExportActions({ plate, revision }: { plate: Plate; revision: Rev
       const saved = await savedVersion();
       use(await annotatedImage(saved.revision.id, saved.sequence), saved);
     } catch (failure) {
-      setError(errorMessage(failure));
+      setError(toProblem(failure));
     } finally {
       setWorking(null);
     }
@@ -37,11 +41,11 @@ export function ExportActions({ plate, revision }: { plate: Plate; revision: Rev
   return (
     <Stack gap="xs">
       <Title order={2} size="h4">
-        Export
+        {t.report.export}
       </Title>
       {error && (
-        <Alert color="red" role="alert" title="Nothing was exported">
-          {error}
+        <Alert color="red" role="alert" title={t.report.nothingExported}>
+          {describe(error)}
         </Alert>
       )}
       {revision.status === "reviewed" && (
@@ -55,7 +59,7 @@ export function ExportActions({ plate, revision }: { plate: Plate; revision: Rev
             )
           }
         >
-          Print report
+          {t.report.print}
         </Button>
       )}
       <Button
@@ -66,7 +70,7 @@ export function ExportActions({ plate, revision }: { plate: Plate; revision: Rev
           void run("image", (image, saved) => download(image, exportName(plate, saved.revision)))
         }
       >
-        {revision.status === "draft" ? "Save draft image" : "Save annotated image"}
+        {revision.status === "draft" ? t.report.saveDraft : t.report.saveImage}
       </Button>
       {report && (
         <ReportView

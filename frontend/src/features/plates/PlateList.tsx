@@ -1,25 +1,29 @@
 import { Alert, Badge, Button, FileButton, Group, List, Stack, Text, UnstyledButton } from "@mantine/core";
 import type { Plate, Status } from "../../api/client";
+import { useDescribe, useMessages } from "../../state/languageStore";
 import { useProject } from "../../state/projectStore";
 import { useReview } from "../../state/reviewStore";
 
-const STATUS: Record<Status, { label: string; color: string }> = {
-  unstarted: { label: "Not started", color: "gray" },
-  draft: { label: "In progress", color: "blue" },
-  reviewed: { label: "Reviewed", color: "teal" },
-  unreviewable: { label: "Unreviewable", color: "orange" },
+const COLORS: Record<Status, string> = {
+  unstarted: "gray",
+  draft: "blue",
+  reviewed: "teal",
+  unreviewable: "orange",
 };
 
 export function StatusBadge({ status }: { status: Status }) {
+  const t = useMessages();
   return (
-    <Badge variant="light" color={STATUS[status].color} tt="none">
-      {STATUS[status].label}
+    <Badge variant="light" color={COLORS[status]} tt="none">
+      {t.status[status]}
     </Badge>
   );
 }
 
 export function PlateList() {
   const { plates, importing, failures, importFiles, dismissFailures } = useProject();
+  const t = useMessages();
+  const describe = useDescribe();
 
   return (
     <Stack gap="xs">
@@ -30,28 +34,28 @@ export function PlateList() {
       >
         {(props) => (
           <Button {...props} loading={importing !== null}>
-            Add photographs
+            {t.plates.add}
           </Button>
         )}
       </FileButton>
       <Text size="xs" c="dimmed" aria-live="polite">
         {importing
-          ? `Importing ${importing.done + 1} of ${importing.total}…`
-          : "Or drop JPEG and PNG files anywhere in this window."}
+          ? t.plates.importing(importing.done + 1, importing.total)
+          : t.plates.drop}
       </Text>
       {failures.length > 0 && (
         <Alert
           color="red"
           role="alert"
-          title={failures.length === 1 ? "1 file was not added" : `${failures.length} files were not added`}
+          title={t.plates.failures(failures.length)}
           withCloseButton
-          closeButtonLabel="Dismiss"
+          closeButtonLabel={t.common.dismiss}
           onClose={dismissFailures}
         >
           <List size="sm" listStyleType="none">
             {failures.map((failure, index) => (
               <List.Item key={index}>
-                <b>{failure.filename}</b>: {failure.reason}
+                <b>{failure.filename}</b>: {describe(failure.problem)}
               </List.Item>
             ))}
           </List>
@@ -65,6 +69,7 @@ export function PlateList() {
 }
 
 function PlateItem({ plate, number }: { plate: Plate; number: number }) {
+  const t = useMessages();
   const selected = useReview((state) => state.plate?.id === plate.id);
   const selectPlate = useProject((state) => state.selectPlate);
   const latest = plate.latest_revision;
@@ -92,8 +97,8 @@ function PlateItem({ plate, number }: { plate: Plate; number: number }) {
             {finalCount}
           </Text>
         )}
-        {latest?.source === "simulated" && <Badge color="grape">Simulated</Badge>}
-        {!plate.image_available && <Badge color="red">Photograph missing</Badge>}
+        {latest?.source === "simulated" && <Badge color="grape">{t.common.simulated}</Badge>}
+        {!plate.image_available && <Badge color="red">{t.plates.missing}</Badge>}
       </Group>
     </UnstyledButton>
   );

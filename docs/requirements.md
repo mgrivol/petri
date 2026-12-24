@@ -34,7 +34,7 @@ The following requirements define acceptance for the first milestone. The workin
 |---|---|
 | FR-06 | Move and resize a circle, adjust its axes independently, rotate the resulting ellipse and reset to a circle. Explain why a degenerate or partly out-of-image ROI cannot be confirmed. |
 | FR-07 | After ROI confirmation, allow manual counting from an empty set or an explicit simulation request. Manual review must work when processing is unavailable. |
-| FR-08 | Show job state, cancellation and retry. Keep the interface responsive. Label simulated results **Simulated** in the workspace, history and every output. |
+| FR-08 | Show job state, cancellation and retry. Keep the interface responsive. Label simulated results **Simulated** (**Simulado** in Portuguese) in the workspace, history and every output. |
 | FR-09 | Bind each run to the image, saved revision, ROI and parameters. A new ROI or replacement run opens a separate review. Preserve prior work and prevent late responses from replacing it. |
 
 ### Review
@@ -54,6 +54,12 @@ The following requirements define acceptance for the first milestone. The workin
 | FR-15 | Save completed edits automatically. Show saving, saved and failed states. Retain pending edits for retry after a failed write. On restart restore the last committed state. |
 | FR-16 | Print a reviewed plate with the full annotated photograph, identifier, source, final count, revision and review date. Support the browser’s Save as PDF option. |
 | FR-17 | Export a full-resolution annotated PNG, one versioned JSON record per saved review and one CSV summary for selected plates. Preserve source, status and revision. Represent missing final counts as blank CSV cells and JSON `null`. |
+
+### Language
+
+| ID | Required behavior |
+|---|---|
+| FR-18 | Offer the interface and the printed report in English (US) and Brazilian Portuguese. Start in the browser's language, or English if it is neither. Provide a visible switch and remember the choice in that browser. Switching must not change the review, pending edits or view. The caption in the annotated PNG, exported file names and structured fields stay in English. |
 
 ### Quality requirements
 

@@ -1,10 +1,12 @@
 import { Group, Table, Text, Title } from "@mantine/core";
 import type { Revision } from "../../api/client";
+import { useMessages } from "../../state/languageStore";
 import { useReview } from "../../state/reviewStore";
 import { StatusBadge } from "../plates/PlateList";
 import { SourceBadge } from "./SourceBadge";
 
 export function CountPanel({ revision }: { revision: Revision }) {
+  const t = useMessages();
   const counts = useReview((state) => state.state.counts);
   const reviewed = revision.status === "reviewed";
 
@@ -12,12 +14,12 @@ export function CountPanel({ revision }: { revision: Revision }) {
     return (
       <div>
         <Title order={2} size="h4">
-          Unreviewable
+          {t.status.unreviewable}
         </Title>
-        <Text size="sm">This photograph has no count.</Text>
+        <Text size="sm">{t.count.noCount}</Text>
         {revision.unreviewable_reason && (
           <Text size="sm" mt="xs">
-            Reason: {revision.unreviewable_reason}
+            {t.count.reason(revision.unreviewable_reason)}
           </Text>
         )}
       </div>
@@ -28,7 +30,7 @@ export function CountPanel({ revision }: { revision: Revision }) {
     <div>
       <Group justify="space-between">
         <Title order={2} size="h4">
-          {reviewed ? "Final count" : "Current count"}
+          {reviewed ? t.common.finalCount : t.count.current}
         </Title>
         <StatusBadge status={revision.status} />
       </Group>
@@ -38,14 +40,14 @@ export function CountPanel({ revision }: { revision: Revision }) {
         </span>
         <SourceBadge source={revision.source} />
       </Group>
-      <Table withRowBorders={false} verticalSpacing={2} aria-label="Count breakdown">
+      <Table withRowBorders={false} verticalSpacing={2} aria-label={t.count.breakdown}>
         <Table.Tbody>
-          <Row label="Start" value={counts.start} />
-          <Row label="Added" value={counts.net_added} />
-          <Row label="Removed" value={counts.net_removed} />
+          <Row label={t.count.start} value={counts.start} />
+          <Row label={t.count.added} value={counts.net_added} />
+          <Row label={t.count.removed} value={counts.net_removed} />
           <Row
-            label="Final"
-            value={reviewed ? counts.current : "Not completed"}
+            label={t.count.final}
+            value={reviewed ? counts.current : t.count.notCompleted}
           />
         </Table.Tbody>
       </Table>

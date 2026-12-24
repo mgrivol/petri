@@ -12,6 +12,8 @@ export default defineConfig({
     baseURL: url,
     // The installed browser, so no separate download is needed.
     channel: process.env.PETRI_BROWSER_CHANNEL ?? "chrome",
+    // The interface starts in the browser's language.
+    locale: "en-US",
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
   },

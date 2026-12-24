@@ -1,10 +1,11 @@
-import { ApiError, type SaveEdits, type SaveReceipt } from "../api/client";
+import { ApiError, toProblem, type SaveEdits, type SaveReceipt } from "../api/client";
 import type { Correction } from "../domain/corrections";
+import type { Problem } from "../i18n";
 
 export type SaveStatus =
   | { state: "saved" | "saving" }
   /** `failed` can be retried. `conflict` means the service refused the change. */
-  | { state: "failed" | "conflict"; message: string };
+  | { state: "failed" | "conflict"; problem: Problem };
 
 interface InFlight {
   body: SaveEdits;
@@ -67,8 +68,7 @@ export class SaveQueue {
         this.inFlight = null;
       } catch (error) {
         const refused = error instanceof ApiError && error.refused;
-        const message = error instanceof Error ? error.message : String(error);
-        this.report({ state: refused ? "conflict" : "failed", message });
+        this.report({ state: refused ? "conflict" : "failed", problem: toProblem(error) });
         return;
       }
     }

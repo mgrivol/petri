@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   button,
   clickAt,
@@ -373,4 +373,94 @@ test("nothing is requested from another host", async ({ page }) => {
   await newProject(page);
   await startManualCount(page);
   expect(foreign).toEqual([]);
+});
+
+const language = (page: Page, short: "EN" | "PT") =>
+  page.getByRole("radiogroup", { name: /^(Language|Idioma)$/ }).getByText(short).click();
+
+test.describe("T14: in a Brazilian Portuguese browser", () => {
+  test.use({ locale: "pt-BR" });
+
+  test("the interface starts in Portuguese and remembers another choice", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByLabel("Novo projeto")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+    await language(page, "EN");
+    await expect(page.getByLabel("New project")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("New project")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+  });
+});
+
+test("T14: switching language keeps the review and translates what is shown", async ({ page }) => {
+  await newProject(page);
+  await startManualCount(page);
+  await tool(page, "Add");
+  await clickAt(page, LANDMARK);
+  await clickAt(page, { x: 500, y: 500 });
+  await button(page, "Undo").click();
+  await total(page, 1);
+  await clickAt(page, { x: 30, y: 30 });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "notes.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("not an image"),
+  });
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("This is not a readable JPEG or PNG");
+  await page.route("**/api/plates/*", (route) => route.abort());
+  await page.getByLabel("Notes").fill("Diluição não salva");
+
+  await language(page, "PT");
+  await expect(alert.first()).toContainText("1 arquivo não foi adicionado");
+  await expect(alert.first()).toContainText("Este não é um arquivo JPEG ou PNG legível.");
+  await expect(page.locator(".viewer-notice")).toHaveText("Esse ponto está fora do contorno.");
+  await expect(page.getByRole("banner")).toContainText("Ferramenta: adicionar");
+  await expect(page.getByLabel("Observações")).toHaveValue("Diluição não salva");
+  // Leaving the notes field tried to save them, and that failure is translated as well.
+  await expect(page.locator("main").getByRole("alert")).toContainText("não está respondendo");
+  await page.unroute("**/api/plates/*");
+  await total(page, 1);
+  await button(page, "Refazer").click();
+  await total(page, 2);
+  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Salvo");
+});
+
+test("T14: the report follows the language and the image does not", async ({ page }) => {
+  const image = async (name: string) => {
+    const download = page.waitForEvent("download");
+    await button(page, name).click();
+    const file = await download;
+    return { name: file.suggestedFilename(), content: await readFile(await file.path()) };
+  };
+  await newProject(page);
+  await startManualCount(page);
+  await tool(page, "Add");
+  await clickAt(page, LANDMARK);
+  await button(page, "Complete review").click();
+  const english = await image("Save annotated image");
+
+  await language(page, "PT");
+  const portuguese = await image("Salvar imagem anotada");
+  expect(portuguese.name).toBe(english.name);
+  expect(portuguese.content.equals(english.content)).toBe(true);
+
+  await button(page, "Imprimir relatório").click();
+  const report = page.getByRole("article", { name: "Relatório" });
+  const { reviewed_at } = await latestRevision(page);
+  const date = await page.evaluate((at) => new Date(at!).toLocaleString("pt-BR"), reviewed_at);
+  for (const text of ["Contagem final", "Contagem manual", "Revisada", date]) {
+    await expect(report).toContainText(text);
+  }
+});
+
+test("T14: outline fields accept a decimal comma in Portuguese", async ({ page }) => {
+  await newProject(page);
+  await language(page, "PT");
+  await page.getByLabel("Raio 1").fill("300,5");
+  await expect(page.getByLabel("Raio 1")).toHaveValue("300,5");
+  await button(page, "Confirmar contorno").click();
+  await expect(button(page, "Contar manualmente")).toBeVisible();
+  expect((await latestRevision(page)).roi.rx).toBe(300.5);
 });

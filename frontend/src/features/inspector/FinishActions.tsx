@@ -1,12 +1,14 @@
 import { Button, Group, Modal, Stack, Text, Textarea } from "@mantine/core";
 import { useState } from "react";
 import type { Revision } from "../../api/client";
+import { useMessages } from "../../state/languageStore";
 import { useReview } from "../../state/reviewStore";
 
 type Dialog = "zero" | "unreviewable" | "outline" | null;
 
 export function FinishActions({ revision }: { revision: Revision }) {
   const { state, busy, complete, markUnreviewable, correct, setOutline } = useReview();
+  const t = useMessages();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [reason, setReason] = useState("");
   const close = () => setDialog(null);
@@ -20,16 +22,16 @@ export function FinishActions({ revision }: { revision: Revision }) {
           loading={busy}
           onClick={() => (state.counts.current === 0 ? setDialog("zero") : void complete(false))}
         >
-          Complete review
+          {t.finish.complete}
         </Button>
       )}
       {frozen ? (
         <Button variant="default" loading={busy} onClick={() => void correct()}>
-          Correct this review
+          {t.finish.correct}
         </Button>
       ) : (
         <Button variant="default" disabled={busy} onClick={() => setDialog("unreviewable")}>
-          Mark unreviewable
+          {t.finish.unreviewable}
         </Button>
       )}
       <Button
@@ -37,16 +39,16 @@ export function FinishActions({ revision }: { revision: Revision }) {
         disabled={busy}
         onClick={() => (hasWork ? setDialog("outline") : setOutline(revision.roi))}
       >
-        Change outline
+        {t.finish.changeOutline}
       </Button>
 
-      <Modal opened={dialog === "zero"} onClose={close} title="Report zero colonies?">
+      <Modal opened={dialog === "zero"} onClose={close} title={t.finish.zeroTitle}>
         <Text mb="md">
-          There are no markers on this plate. Completing the review records a final count of 0.
+          {t.finish.zeroBody}
         </Text>
         <Group justify="flex-end">
           <Button variant="default" onClick={close}>
-            Keep reviewing
+            {t.finish.keepReviewing}
           </Button>
           <Button
             onClick={() => {
@@ -54,15 +56,15 @@ export function FinishActions({ revision }: { revision: Revision }) {
               void complete(true);
             }}
           >
-            Confirm zero
+            {t.finish.confirmZero}
           </Button>
         </Group>
       </Modal>
 
-      <Modal opened={dialog === "unreviewable"} onClose={close} title="Mark as unreviewable?">
-        <Text mb="sm">The plate will have no count. This is different from a count of zero.</Text>
+      <Modal opened={dialog === "unreviewable"} onClose={close} title={t.finish.unreviewableTitle}>
+        <Text mb="sm">{t.finish.unreviewableBody}</Text>
         <Textarea
-          label="Reason (optional)"
+          label={t.finish.reason}
           autosize
           minRows={2}
           maxLength={5000}
@@ -71,7 +73,7 @@ export function FinishActions({ revision }: { revision: Revision }) {
         />
         <Group justify="flex-end" mt="md">
           <Button variant="default" onClick={close}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button
             color="orange"
@@ -80,19 +82,18 @@ export function FinishActions({ revision }: { revision: Revision }) {
               void markUnreviewable(reason.trim());
             }}
           >
-            Mark unreviewable
+            {t.finish.unreviewable}
           </Button>
         </Group>
       </Modal>
 
-      <Modal opened={dialog === "outline"} onClose={close} title="Start over with a new outline?">
+      <Modal opened={dialog === "outline"} onClose={close} title={t.finish.outlineTitle}>
         <Text mb="md">
-          Confirming a different outline starts a new, empty review. The current one is kept under
-          Earlier reviews, but its markers are not carried over.
+          {t.finish.outlineBody}
         </Text>
         <Group justify="flex-end">
           <Button variant="default" onClick={close}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button
             onClick={() => {
@@ -100,7 +101,7 @@ export function FinishActions({ revision }: { revision: Revision }) {
               setOutline(revision.roi);
             }}
           >
-            Adjust the outline
+            {t.finish.adjustOutline}
           </Button>
         </Group>
       </Modal>

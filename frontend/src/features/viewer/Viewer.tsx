@@ -4,6 +4,7 @@ import { Image as KonvaImage, Layer, Stage } from "react-konva";
 import type { Marker } from "../../domain/corrections";
 import type { Point } from "../../domain/roi";
 import { toCanonical } from "../../domain/viewport";
+import { useMessages } from "../../state/languageStore";
 import { isEditable, useReview } from "../../state/reviewStore";
 import { overlaysHidden, useView } from "../../state/viewStore";
 import { MarkerLayer } from "./MarkerLayer";
@@ -14,7 +15,6 @@ import { usePlateImage } from "./usePlateImage";
 /** Pointer travel, in screen pixels, that separates a click from a drag. */
 const CLICK_TRAVEL = 4;
 const MIN_HIT_RADIUS = 10;
-const OUTSIDE = "That point is outside the outline.";
 
 type Gesture =
   | { kind: "pan"; from: Point; origin: Point }
@@ -28,6 +28,7 @@ export function Viewer() {
   const [dragged, setDragged] = useState<{ id: string; at: Point } | null>(null);
   const [panning, setPanning] = useState(false);
 
+  const t = useMessages();
   const viewState = useView();
   const { view, stage, tool, spacePan, setStage, setTool } = viewState;
   const review = useReview();
@@ -141,11 +142,11 @@ export function Viewer() {
 
     if (active.kind === "drag") {
       if (active.moved && !review.moveMarker(active.marker, offset(active.marker, dx, dy))) {
-        viewState.notify(`${OUTSIDE} The marker went back to where it was.`);
+        viewState.notify("outside_returned");
       }
     } else if (Math.hypot(dx, dy) <= CLICK_TRAVEL) {
       if (tool === "add") {
-        if (!review.addMarker(toCanonical(view, active.from))) viewState.notify(OUTSIDE);
+        if (!review.addMarker(toCanonical(view, active.from))) viewState.notify("outside");
       } else if (tool === "remove") {
         const marker = markerAt(active.from);
         if (marker) review.removeMarker(marker);
@@ -184,7 +185,7 @@ export function Viewer() {
       style={{ cursor }}
       tabIndex={0}
       role="application"
-      aria-label={plate ? `Photograph of ${plate.label}` : "Photograph"}
+      aria-label={plate ? t.viewer.photographOf(plate.label) : t.viewer.photograph}
       data-view={JSON.stringify(view)}
       data-image={image ? `${image.naturalWidth}x${image.naturalHeight}` : undefined}
       onPointerMove={pointerMove}
@@ -229,7 +230,9 @@ export function Viewer() {
         </Stage>
       )}
       <div className="viewer-notice" role="status">
-        {failed ? "The photograph could not be loaded from the workspace." : viewState.notice}
+        {failed
+          ? t.viewer.loadFailed
+          : viewState.notice && t.viewer.notices[viewState.notice]}
       </div>
     </div>
   );

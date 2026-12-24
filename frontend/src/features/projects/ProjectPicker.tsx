@@ -1,23 +1,30 @@
 import { Alert, Button, Container, Group, Paper, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useState } from "react";
+import { useDescribe, useMessages } from "../../state/languageStore";
 import { useProject } from "../../state/projectStore";
+import { LanguageSwitch } from "../language/LanguageSwitch";
 
 export function ProjectPicker() {
   const { projects, error, createProject, openProject, start } = useProject();
+  const t = useMessages();
+  const describe = useDescribe();
   const [name, setName] = useState("");
 
   return (
     <Container size="xs" py="xl">
-      <Title order={1}>petri</Title>
+      <Group justify="space-between">
+        <Title order={1}>petri</Title>
+        <LanguageSwitch />
+      </Group>
       <Text c="dimmed" mb="lg">
-        Review colony counts in Petri dish photographs. Everything stays on this computer.
+        {t.projects.intro}
       </Text>
       {error && (
         <Alert color="red" role="alert" mb="md">
           <Group justify="space-between">
-            {error}
+            {describe(error)}
             <Button size="compact-sm" variant="white" onClick={() => void start()}>
-              Retry
+              {t.common.retry}
             </Button>
           </Group>
         </Alert>
@@ -32,14 +39,14 @@ export function ProjectPicker() {
           <Group align="end">
             <TextInput
               flex={1}
-              label="New project"
-              placeholder="For example, Water samples week 12"
+              label={t.projects.newProject}
+              placeholder={t.projects.placeholder}
               maxLength={200}
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
             />
             <Button type="submit" disabled={!name.trim()}>
-              Create
+              {t.projects.create}
             </Button>
           </Group>
         </form>
@@ -47,7 +54,7 @@ export function ProjectPicker() {
       {projects && projects.length > 0 && (
         <Stack gap="xs">
           <Title order={2} size="h4">
-            Open a project
+            {t.projects.open}
           </Title>
           {projects.map((project) => (
             <Button
@@ -56,7 +63,7 @@ export function ProjectPicker() {
               justify="space-between"
               rightSection={
                 <Text size="sm" c="dimmed">
-                  {project.plate_count === 1 ? "1 plate" : `${project.plate_count} plates`}
+                  {t.projects.plates(project.plate_count)}
                 </Text>
               }
               onClick={() => void openProject(project)}

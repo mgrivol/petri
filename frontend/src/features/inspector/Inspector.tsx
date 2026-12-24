@@ -1,5 +1,6 @@
 import { Alert, Button, Divider, Stack, Text, Title } from "@mantine/core";
 import type { Plate, Revision } from "../../api/client";
+import { useDescribe, useMessages } from "../../state/languageStore";
 import { isLatest, useReview } from "../../state/reviewStore";
 import { ExportActions } from "../report/ExportActions";
 import { CountPanel } from "./CountPanel";
@@ -11,37 +12,39 @@ import { PlateDetails } from "./PlateDetails";
 export function Inspector() {
   const { plate, revision, outline, save, error, open } = useReview();
   const latest = useReview(isLatest);
-  if (!plate) return <Text c="dimmed">Add photographs, then select a plate to review it.</Text>;
+  const t = useMessages();
+  const describe = useDescribe();
+  if (!plate) return <Text c="dimmed">{t.inspector.empty}</Text>;
 
   return (
     <Stack gap="md">
       {error && (
         <Alert color="red" role="alert">
-          {error}
+          {describe(error)}
         </Alert>
       )}
       {save.state === "failed" && (
-        <Alert color="red" title="Edits not saved yet" role="alert">
-          {save.message} Your edits are still here.
+        <Alert color="red" title={t.save.failedTitle} role="alert">
+          {describe(save.problem)} {t.save.failedBody}
         </Alert>
       )}
       {save.state === "conflict" && (
-        <Alert color="red" title="Edits could not be saved" role="alert">
+        <Alert color="red" title={t.save.conflictTitle} role="alert">
           <Text size="sm" mb="xs">
-            {save.message} Reloading shows the last saved version and drops the unsaved edits.
+            {describe(save.problem)} {t.save.conflictBody}
           </Text>
           <Button size="compact-sm" color="red" onClick={() => void open(plate)}>
-            Reload saved version
+            {t.save.reload}
           </Button>
         </Alert>
       )}
       {!latest && (
-        <Alert color="gray" title="Earlier review">
+        <Alert color="gray" title={t.inspector.earlierTitle}>
           <Text size="sm" mb="xs">
-            You are looking at a previous review of this plate.
+            {t.inspector.earlierBody}
           </Text>
           <Button size="compact-sm" variant="default" onClick={() => void open(plate)}>
-            Back to the latest
+            {t.inspector.backToLatest}
           </Button>
         </Alert>
       )}
@@ -59,6 +62,7 @@ export function Inspector() {
 
 function ReviewPanel(props: { plate: Plate; revision: Revision; latest: boolean }) {
   const { plate, revision, latest } = props;
+  const t = useMessages();
   const startManual = useReview((state) => state.startManual);
   const busy = useReview((state) => state.busy);
 
@@ -67,12 +71,12 @@ function ReviewPanel(props: { plate: Plate; revision: Revision; latest: boolean 
       {revision.status === "unstarted" ? (
         <>
           <Title order={2} size="h4">
-            Count colonies
+            {t.inspector.countColonies}
           </Title>
-          <Text size="sm">The outline is confirmed. No count has been started.</Text>
+          <Text size="sm">{t.inspector.notStarted}</Text>
           {latest && (
             <Button loading={busy} onClick={() => void startManual()}>
-              Count manually
+              {t.inspector.countManually}
             </Button>
           )}
         </>

@@ -23,6 +23,7 @@ Linux is the primary development and testing environment. Windows 11 is the targ
 | `frontend/src/domain/` | Outline, viewport and correction functions, without React or Konva |
 | `frontend/src/state/` | Project, review and view stores, and the autosave queue |
 | `frontend/src/features/` | Interface: projects, plates, viewer, inspector and report |
+| `frontend/src/i18n/` | Interface text in English and Brazilian Portuguese, and Portuguese texts for error codes |
 | `frontend/src/api/` | Client and generated API types |
 | `frontend/e2e/` | Playwright workflows against the integrated application |
 | `tests/fixtures/` | Shared synthetic images and expected geometry, correction and export cases |
@@ -79,6 +80,8 @@ Development uses the same data directory as a normal run. Set `PETRI_DATA_DIR` t
 ```bash
 PETRI_DATA_DIR=.petri-dev ./dev.sh
 ```
+
+Interface text lives in `frontend/src/i18n/en.ts` and `pt-BR.ts`, not in components. A text missing from one of them fails the type check. The service reports problems in English with a stable code; add a Portuguese text for each new code to `ptErrors`, which a unit test checks.
 
 Format Python with `uv run black backend tests/fixtures/make_images.py`.
 

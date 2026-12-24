@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-`petri` is a local web application for reviewing microbial colony counts in photographs of Petri dishes. Manual review works end to end on Linux: projects, import, outline, markers, autosave, completion, correction, annotated PNG and printed report. **Not implemented:** simulation, CSV and JSON export, the launcher and Windows packaging. `docs/roadmap.md` tracks progress. Update this section when that changes.
+`petri` is a local web application for reviewing microbial colony counts in photographs of Petri dishes. Manual review works end to end on Linux: projects, import, outline, markers, autosave, completion, correction, annotated PNG and printed report. The interface and printed report are available in English (US) and Brazilian Portuguese. **Not implemented:** simulation, CSV and JSON export, the launcher and Windows packaging. `docs/roadmap.md` tracks progress. Update this section when that changes.
 
 The first milestone covers manual review and *simulated* results from fixed fixtures. Building or validating a real detector is out of scope for it.
 
@@ -15,7 +15,7 @@ The first milestone covers manual review and *simulated* results from fixed fixt
 - `docs/tech_stack.md`: architecture, state ownership, service operations, simulation job lifecycle
 - `docs/development.md`: source layout, toolchain, commands
 - `docs/workflow.md`: researcher-facing interactions and recovery behavior
-- `docs/test_plan.md`: acceptance cases (T01–T13), mapped to requirements
+- `docs/test_plan.md`: acceptance cases (T01–T14), mapped to requirements
 - `docs/windows_release.md`: packaging, startup and shutdown, data locations
 - `docs/open_questions.md`: open questions (Qxx) with working assumptions, plus the decision log
 - `docs/roadmap.md`: milestones M0–M3 with exit criteria
@@ -64,6 +64,7 @@ One Python service (FastAPI, Uvicorn, Pillow, stdlib `sqlite3`) serves both the 
 - **The service owns durable state; the browser owns interaction.** The browser only sees opaque IDs; only the service resolves file paths. View state (zoom, pan, filters, tool) never enters review history or exports.
 - **Domain rules live outside React and Konva.** Geometry and corrections are pure TypeScript functions mirrored in Python. Both implementations must pass the same fixtures.
 - **Saves are diffs of the applied operations:** `keep` the first n, then `append`. Undo is a smaller `keep`. See `frontend/src/state/saveQueue.ts` and `Repository.save_edits`.
+- **Interface text lives in catalogs:** `frontend/src/i18n/`, English and Brazilian Portuguese, never literals in components. Stores keep problems as a code plus the English message, translated when shown. New service error codes need an entry in `ptErrors`. PNG captions, file names and API messages stay in English.
 - **Simulation will be an adapter** that receives an image reference, ROI snapshot and settings, and has no access to working edits. A future detector would use the same boundary.
 
 Rules that span several layers:
