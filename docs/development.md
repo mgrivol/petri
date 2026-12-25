@@ -11,6 +11,7 @@ Linux is the primary development and testing environment. Windows 11 is the targ
 | Path from `petri/` | Responsibility |
 |---|---|
 | `README.md` and `docs/` | Project index, specification and verification procedures |
+| `AGENTS.md` | Shared instructions for coding agents. `CLAUDE.md` only imports it |
 | `dev.sh` | Starts both development servers |
 | `pyproject.toml` and `uv.lock` | Python project, dependencies, test and packaging tools |
 | `backend/src/petri/api/` | FastAPI application, routes, request and response schemas |
@@ -55,7 +56,10 @@ Run these commands from the repository root. Initial dependency installation and
 ```bash
 uv sync --locked
 npm --prefix frontend ci
+uv run --locked pre-commit install
 ```
+
+The last command installs the commit hooks, which run Black and check file names. The naming rules are in [AGENTS.md](../AGENTS.md#conventions).
 
 Start the development service and the live-reloading interface together. The script prints the URL to open, and Ctrl+C stops both.
 

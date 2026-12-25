@@ -9,3 +9,17 @@ repos:
         # pre-commit's default_language_version, see
         # https://pre-commit.com/#top_level-default_language_version
         language_version: python3.14
+  # Naming rules from AGENTS.md
+  - repo: local
+    hooks:
+      - id: lowercase-markdown-names
+        name: lowercase Markdown file names
+        language: fail
+        entry: "Markdown file names must be lowercase (see AGENTS.md):"
+        files: '(^|/)[^/]*[A-Z][^/]*\.(md|MD)$'
+        exclude: '(^|/)(README|AGENTS|CLAUDE|GEMINI|SKILL|CHANGELOG|CONTRIBUTING|LICENSE|SECURITY)\.md$'
+      - id: windows-reserved-names
+        name: no Windows reserved names
+        language: fail
+        entry: "Windows cannot create these paths (see AGENTS.md):"
+        files: '(?i)(^|/)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.[^/]*)?(/|$)'
