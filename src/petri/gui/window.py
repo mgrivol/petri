@@ -222,6 +222,8 @@ class MainWindow(QMainWindow):
         step.setContentsMargins(0, 0, 0, 0)
         step.addWidget(_label(text, "outline_title", "heading"))
         step.addWidget(_scrolling(_label(text, "outline_help", wrap=True)))
+        self.refit_button = _text_button(text, "outline_refit", self._refit_outline)
+        step.addWidget(self.refit_button)
         step.addWidget(_text_button(text, "outline_reset", self._reset_outline))
         self.start_button = _button("", self._start_counting)
         step.addWidget(self.start_button)
@@ -434,6 +436,21 @@ class MainWindow(QMainWindow):
     def _may_discard(self, count: int, reason: str) -> bool:
         title = self.text.counted("discard_title", count)
         return self.confirm(title, self.text(reason))
+
+    def _refit_outline(self) -> None:
+        """Find the dish again, as when the photograph was first opened."""
+        try:
+            with _waiting():
+                outline = self.photograph.fitted_outline()
+        except PROBLEMS as error:
+            self.warn(self.text("open_failed"), self.text.problem(error))
+            return
+        if outline is None:
+            # Unlike on opening, there is an outline worth keeping.
+            self._refresh()
+            self.canvas.notify(self.text("dish_not_found"))
+            return
+        self._change_outline(outline)
 
     def _reset_outline(self) -> None:
         photograph = self.photograph

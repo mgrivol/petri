@@ -116,6 +116,10 @@ class Photograph:
         self._proposed = found or first_guess(self.size)
         return found is not None
 
+    def fitted_outline(self) -> Ellipse | None:
+        """The outline found in the photograph, whatever it is now. Changes nothing."""
+        return detector.find_dish(self.oriented().pixels)
+
     def set_outline(self, outline: Ellipse) -> None:
         """Save a different outline. This starts a new, empty count."""
         if self.revision and outline == self.revision.roi:

@@ -634,6 +634,47 @@ def test_the_dish_is_proposed_when_a_photograph_is_opened(window, plate_file):
 # Outline
 
 
+def test_the_outline_can_be_fitted_automatically_again(window, plate_file, monkeypatch):
+    window.open_file(plate_file)
+    found = window.photograph.outline
+    window._change_outline(edits.move(found, 40, -30, window.photograph.size))
+    assert window.photograph.outline != found
+    QTest.mouseClick(window.refit_button, LEFT)
+    assert window.photograph.outline == found
+
+    # Markers are lost only if the researcher agrees, and only if the outline changes.
+    QTest.mouseClick(window.start_button, LEFT)
+    window._ignore_mouse(False)
+    click(window, 400, 400)
+    window._fit_outline()
+    window._ignore_mouse(False)
+    QTest.mouseClick(window.refit_button, LEFT)
+    assert len(marked(window)) == 1
+
+    moved = edits.move(found, 40, -30, window.photograph.size)
+    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
+    window._change_outline(moved)
+    window.photograph.start_counting()
+    window.photograph.add(400, 400)
+    for answer, outline in ((False, moved), (True, found)):
+        monkeypatch.setattr(MainWindow, "confirm", lambda *_: answer)
+        QTest.mouseClick(window.refit_button, LEFT)
+        assert window.photograph.outline == outline
+        assert len(marked(window)) == (not answer)
+
+
+def test_the_outline_stays_when_the_dish_is_not_found(window, plate_file, monkeypatch):
+    window.open_file(plate_file)
+    moved = edits.move(window.photograph.outline, 40, -30, window.photograph.size)
+    window._change_outline(moved)
+    monkeypatch.setattr("petri.detection.pipeline.find_dish", lambda _: None)
+    notices = []
+    monkeypatch.setattr(window.canvas, "notify", notices.append)
+    QTest.mouseClick(window.refit_button, LEFT)
+    assert window.photograph.outline == moved
+    assert notices == [TEXT["dish_not_found"][0]]
+
+
 def test_changing_the_outline_warns_before_discarding_markers(counting, monkeypatch):
     click(counting, 60, 40)
     before, outline = marked(counting), counting.photograph.outline

@@ -68,6 +68,7 @@ TEXT = {
         "<p>As alças laterais o esticam em uma elipse; a alça redonda no topo o gira.</p>"
         "<p>Só é possível marcar colônias dentro do contorno.</p>",
     ),
+    "outline_refit": ("Fit automatically", "Ajustar automaticamente"),
     "outline_reset": ("Reset to circle", "Voltar ao círculo"),
     "dish_not_found": (
         "The dish was not found. Fit the outline by hand.",

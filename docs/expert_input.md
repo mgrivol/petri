@@ -25,7 +25,7 @@ Each place keeps its number, so that it can be referred to. A new one takes the 
 
 | # | Place | What the researcher knows | What it would improve | Today |
 | --- | --- | --- | --- | --- |
-| 5 | Dish outline | Where the dish is | Every later step depends on it | Yes |
+| 5 | Dish outline | Where the dish is | Every later step depends on it | Yes: drag the outline, or have it fitted automatically again |
 | 6 | Usable agar | Where the rim ends and the agar begins | Colonies near the edge. The app leaves out a fixed margin (`INSIDE`) | No |
 | 7 | Areas to ignore | Pen marks, labels, bubbles, cracks, glare | Fewer false colonies | No |
 
