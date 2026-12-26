@@ -2,7 +2,7 @@
 
 [petri](../README.md) / `petri/docs/roadmap.md`
 
-The sequence below prioritizes a working manual review on the target workstation. Each milestone ends with an observable result. Dates and staffing remain unassigned.
+M0–M3 deliver the [interface milestone](requirements.md#interface-milestone) on the target workstation. The [lab workflow](design/assisted_colony_review.md) guides subsequent classified review. Dates and staffing remain unassigned.
 
 ## M0. Check the main risks
 
@@ -43,4 +43,9 @@ The sequence below prioritizes a working manual review on the target workstation
 
 ## After the pilot
 
-Review [Q11 through Q13](open_questions.md#separate-scope-decisions) against observed needs. Keep real detection as an independently evaluated project. Preserve the manual route and deterministic interface tests when integrating any future processing module.
+The category and count rules are settled. The following sequence is proposed for [classified review](requirements.md#classified-review). No real processing is approved for release.
+
+1. **Verify the review contract.** Exercise manual classified entry and fixed proposals, including reclassification, discrepancy and uncertainty warnings, child drafts, old records and [cross-format replay](data_model.md#classified-replay-example). Verify [T15–T20](test_plan.md#classified-review-cases) without depending on a model.
+2. **Define independent references.** Agree on the ring to fit (Q03), examples of unreviewable images (Q05) and the quality, coverage and time criteria for Q12. Keep held-out dishes separate from development.
+3. **Compare assistance.** Evaluate proposed ellipses, center localization and category assignment separately using the [developer pipeline](design/computer_vision_pipeline.md). Compare the whole workflow against timed manual classified review. Include waiting, failures and fallback.
+4. **Decide under [Q12](open_questions.md#separate-scope-decisions).** Record T21 results, offline recovery, resource use and artifact provenance. Enable only supported methods meeting the agreed criteria. Keep the manual route and deterministic tests available.

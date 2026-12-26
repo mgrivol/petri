@@ -41,7 +41,7 @@ flowchart TD
     Export -->|Read image| Images
 ```
 
-The diagram shows module dependencies within one installation. The browser exchanges opaque IDs with the API. Only the service resolves file paths. The [data model](data_model.md) defines the shared coordinate and revision conventions.
+The diagram shows the planned interface milestone within one installation. The browser exchanges opaque IDs with the API. Only the service resolves file paths. The [data model](data_model.md) defines the shared coordinate and revision conventions.
 
 ### Browser state
 
@@ -81,6 +81,22 @@ Use fixed marker fixtures on synthetic images. The adapter receives a read-only 
 
 Poll queued and running jobs. Show `cancel_requested` while cancellation is pending. A job ends in `completed`, `failed` or `cancelled`. Serialize completion and cancellation. If cancellation wins, discard late output. If completion wins, present the candidate without applying it. After a restart, mark abandoned jobs as `failed` with reason `interrupted` and allow retry with a new job ID.
 
-The future processing module has the same boundary. Keep expensive work away from the HTTP event loop and define cancellation and cleanup before enabling it. A process manager, plugin registry and dedicated worker service are unnecessary for the fixture milestone.
+A process manager, plugin registry and dedicated worker service are unnecessary for the fixture milestone.
+
+### Classified review boundary
+
+The [developer pipeline](design/computer_vision_pipeline.md) extends the read-only adapter and job lifecycle for future classified reviews. These operations are proposals. M0–M3 have no dependency on vision packages or model weights.
+
+| Stage | Service responsibility | Browser responsibility |
+|---|---|---|
+| Plate setup | Retain ordered target IDs and names plus the contamination declaration for the analysis. | Confirm names explicitly, derive their distinct count and collect the separate yes/no declaration. |
+| Locate dish | Associate a fit or failure with the exact plate, image and request. Preserve the original proposal. Save the confirmed ellipse separately. | Ignore obsolete responses after a switch or manual adjustment. Let the researcher adjust or draw and confirm the ROI. |
+| Propose markers | Freeze the image identity, input revision and sequence, ROI, plate inputs and versioned settings. Persist a successful candidate with numbered IDs, canonical positions, proposed classes, exclusions, diagnostics and method provenance. | Show progress, cancellation and retry. Present the overlay, counts and declaration discrepancies before acceptance. |
+| Accept | Verify the full input snapshot and current job in one transaction. Validate the class map, IDs and coordinates. Create a separate draft only after explicit acceptance. | Preserve pending edits. Offer manual classified entry from an empty set even if the processor is unavailable. |
+| Edit and complete | Validate operations and recompute [classified counts](data_model.md#replay-and-completion) from stored edits before freezing a result. Reopen or render without inference. | Mirror replay in pure TypeScript. Number points, key colors to category and shapes to origin. Translate controls and warnings in both catalogs. Keep names verbatim. |
+
+Keep expensive work off the HTTP event loop, check cancellation between bounded processing units and release temporary buffers on termination. The job can produce a candidate only. It cannot mutate the active review or complete one. Reuse the interruption and cancellation rules above. A new ROI, declaration, target list or replacement run invalidates pending acceptance and starts a separate input branch.
+
+Keep review kind separate from source. An evaluated real marker run needs the reserved `automated` source across storage, schemas, generated client, interface and reports. Preserve older unclassified records and the permanent `simulated` label. Version this change and test migration and offline replay before enabling it under [Q12](open_questions.md#separate-scope-decisions).
 
 [Linux development](development.md) · [Windows packaging](windows_release.md) · [Implementation sequence](roadmap.md)

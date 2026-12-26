@@ -1,14 +1,14 @@
-# Technical Synthesis — Automated Microbial Colony Counting from Petri Dish Photographs
+# Research synthesis for assisted colony review
 
-**Research review · 25 December 2026 · Project snapshot `4ba30c0`**
+**Research review · 25 December 2026 · Original implementation snapshot `4ba30c0`**
 
-**Scope** — Computer vision for existing photographs, through explicitly reviewed results. This document proposes research after the interface pilot. It changes no acceptance requirement.
+**Scope** · This is the evidence review behind the [technical proposal](design/colony_counting_pipeline.md). The [lab brief](design/assisted_colony_review.md) governs product decisions and the [developer pipeline](design/computer_vision_pipeline.md) gives the current experiment sequence. The source reports in `research/` document earlier alternatives. Their recommendations do not define acceptance.
 
 [Project constraints](#2-project-requirements-and-their-technical-implications) · [Evidence review](#3-critical-comparison-of-the-research-reports) · [Flowchart](#4-processing-pipeline-overview) · [Methods](#5-detailed-analysis-of-processing-stages) · [Architectures](#6-comparison-of-alternative-pipeline-architectures) · [Resources](#7-reusable-resources-and-existing-solutions) · [Reuse decisions](#8-reuse-versus-in-house-development) · [Strategy](#9-recommended-technical-strategy) · [Validation](#10-experimental-evaluation-and-validation-plan) · [Risks](#11-technical-risks-and-failure-modes) · [Questions](#12-open-questions-and-missing-information) · [Decision matrix](#13-consolidated-decision-matrix) · [References](#14-references)
 
 ## 1. Executive Summary
 
-**Keep the existing manual workflow as the reference. Evaluate two ways to give the reviewer a better starting set of points.** First, implement a reproducible classical baseline using local contrast, connected components and selective marker-controlled watershed. In the same evaluation harness, test a compact box detector on the confirmed region of interest (ROI), comparing a single resized crop with overlapping tiles. If researchers can reliably mark centers much faster than boxes, include a point heatmap model early. All three produce editable centers. Only a completed review yields a final count.
+**Compare assisted review with manual classified entry from an empty set.** Evaluate three questions separately. Can a proposed ellipse reduce outline adjustments? Can a classical method or a detector reduce point placement? Can proposed labels save time without introducing assignment errors? The lab requires individually correctable centers, a reviewed target total by named species and separate counts for contamination and Uncertain. A correct number of locations alone cannot establish those results.
 
 The highest-value decision concerns **how much image detail to retain**. A study on 369 phone photographs found substantially higher mean average precision for boxes when training and evaluating on tiles than when shrinking entire photographs. The study changed both training and inference, used 24 classes and measured GPU latency. It justifies a paired resolution experiment. It cannot establish the best model, Windows CPU performance, count accuracy or time saved here. [Külcü and Balpetek Külcü][K] [Makrai et al.][M]
 
@@ -19,9 +19,9 @@ Measure **unassisted detection**, **final reviewed correctness** and **elapsed t
 **Immediate priorities**
 
 1. Complete the planned manual and simulated workflow independently of detector research. Document the existing files, target size in pixels, difficult regions, reviewability rules and manual baseline on the intended workstation.
-2. Freeze a plate-grouped evaluation set with independent point references, a box subset and explicit ambiguity labels. Retain empty images, failed cases and difficult images in the study population.
-3. Compare classical, whole-ROI and tiled candidates under the same inclusion and review rules. Test transfer from public phone data and the incremental value of AGAR. Measure false positives, misses, correction time, memory, latency and failures by image condition.
-4. Advance the least burdensome method that meets agreed quality and recovery criteria. Keep manual counting available. Defer masks, automatic dish selection, uncertainty-driven interface changes and quantization until each addresses a measured problem. A region with no separable visual evidence may require an unreviewable decision.
+2. Freeze a plate-grouped evaluation set with independent outlines, centers, assignments, a box subset and explicit ambiguity labels. Retain empty, contamination-only, difficult and failed cases.
+3. Evaluate robust ellipse fitting against a circle and manual placement. On the same confirmed ROI compare classical, whole-crop and tiled localization. Measure assignment errors and unresolved points at fixed centers, then check the complete workflow.
+4. Advance the simplest method meeting agreed quality, time and recovery criteria. Keep manual counting available. Defer mask refinement and quantization until each addresses a measured problem. Distinguish individual Uncertain markers from an unreviewable photograph.
 
 **No detector is ready for adoption on the available evidence.** The missing decisions with greatest impact are what constitutes one visible target, how to handle ambiguous groups and borders, which phones and image conditions must be supported, and what residual errors and effort researchers will accept. Sections 9–13 specify how to decide.
 
@@ -45,12 +45,12 @@ The following criteria are listed in the order used to assess A and B.
 | Internal researchers without specialist IT training, English and Brazilian Portuguese (FR-18, NFR-04/05) | Routine actions and recovery must be understandable through visible controls | Penalize per-image parameter tuning. Any new processing warning needs both languages |
 | Transferred smartphone photos of circular dishes, about five plates per sitting | Analyze complete files as received. Five guides a usability trial and imposes no limit | Preserve detail, prioritize per-plate responsiveness and memory over batch throughput |
 | JPEG/PNG at this milestone, immutable bytes, SHA-256 and EXIF applied once (FR-02–04) | Use service-owned, oriented full-resolution pixels. Display adjustments stay private to the viewer | Reject methods that consume screenshots, use display filters or silently reorient data |
-| One adjustable circle or rotated ellipse within the image, center on boundary included (FR-06, FR-10) | Researcher confirms the authoritative support for counting | Automatic localization is optional. A fixed inner exclusion ring changes the target |
+| One adjustable circle or rotated ellipse within the image, center on boundary included (FR-06, FR-10) | Researcher confirms the authoritative support for counting | Compare an automatic proposal with manual placement under FR-20. A fixed inner exclusion ring changes the target |
 | Manual entry always available, explicit job acceptance and completion (FR-07–14) | Produce editable points, preserve their source and the ability to refuse a run | Scalar totals alone cannot satisfy assisted review. No automatic finalization |
 | Correctable frozen revisions, ordered edits, reproducible saved outputs (FR-09, FR-12–17, NFR-03/07) | Bind each candidate to the original, saved input, ROI, settings and version | Preserve immutable starting suggestions and separate edits. A rerun opens a fresh branch |
 | Known transformed landmarks within one canonical pixel (NFR-02, T03–04) | Test geometry through orientation, crop, resize, tiling, replay and rendering | This tolerance tests coordinate transport. Detection matching needs a separate empirical tolerance |
 | Local offline Windows 11 browser application, Linux development (NFR-01/06, Q00) | Python service on loopback owns files and durable state. Browser owns interaction. Test Windows separately | Eliminate required remote inference and runtime downloads. Benchmark CPU first pending hardware evidence |
-| One reviewed count per plate, further outputs deferred (Q11) | A single pooled target is a reasonable experimental formulation | Species, calibrated size, density, sector extrapolation, multiple dishes and count cutoffs need separate authorization |
+| Classified outputs after the pilot (FR-19–25, Q11) | One label per marker, named target total and separate contamination and uncertainty counts | Pooling is a localization control only. Evaluate assignments independently and preserve the palette used for each analysis |
 
 **Status.** Manual import, review, recovery, annotated PNG and print work on Linux. Simulation, structured exports, launcher and Windows bundle remain planned. The present milestone covers manual work and fixed simulated results. Real processing requires a separate versioned interface, independent evaluation, agreed criteria and recovery evidence under Q12. Simulation has no evidential value for accuracy. [README][P0] [Development][P8] [Windows release][P9]
 
@@ -58,7 +58,7 @@ The following criteria are listed in the order used to assess A and B.
 
 ### 2.3. Working assumptions and evidence available
 
-One photograph, one plate and one ROI are working assumptions pending Q01/Q03. HEIC/HEIF support depends on actual transfer formats. Desktop CPU feasibility is a useful conservative test. Neither a dedicated GPU nor a CPU-only restriction is documented. Images may vary in illumination, viewpoint, focus, compression, color and artifacts. Their prevalence, density, size distribution, morphology, class definitions and local annotation availability remain unknown. Q04 and Q07 concern workload and responsiveness. Browser stress cases and informal frame-time triggers do not specify detector latency, correction effort or acceptable error.
+One photograph, one plate and one ROI are working assumptions pending Q01/Q03. HEIC/HEIF support depends on actual transfer formats. Desktop CPU feasibility is a useful conservative test. Neither a dedicated GPU nor a CPU-only restriction is documented. Images may vary in illumination, viewpoint, focus, compression, color and artifacts. Their prevalence, density, size distribution, morphology, visual separability of the named classes and local annotation availability remain unknown. Q04 and Q07 concern workload and responsiveness. Browser stress cases and informal frame-time triggers do not specify detector latency, correction effort or acceptable error.
 
 **Direct inspection.** I inspected six local AGAR photographs at overview scale and checked their dimensions and annotations. These deliberately selected cases illustrate test conditions. They cannot estimate their frequency in the target population. The repository’s [fixture generator][P15] produces asymmetric landmarks and a synthetic plate for geometry tests. The separate local haemolysis material concerns paired imagery and classified segments, with no established equivalence to this task.
 
@@ -108,7 +108,7 @@ A’s point-first option reduces dependence on local box labels. B’s public ph
 | Zero-shot reuse | Cellpose and AGAR YOLO as strong immediate baselines | Microscopy transfer uncertain, few colony artifacts available | Public code, general initialization and a usable colony checkpoint are different assets. No traceable validated AGAR nano checkpoint follows from either report | Budget for adaptation. Evaluate documented weights separately from training |
 | Rim and separation | Rim exclusion and shape rejection prioritized. NMS described as implicit separation | Optional rim mask and selective splitting | Both can discard valid centers. Suppression removes redundant proposals and cannot split a single prediction. FR-10 governs inclusion | Use boundary flags and independent merge tests. Never silently shrink the ROI |
 | Deployment and effort | Optimized CPU runtime and short fixed timings | CPU-first with more detailed staff and sample estimates | Windows offline use is confirmed. Actual hardware, timing, sample sufficiency and acceptable corrections remain open. The estimates use different scopes | Profile complete runs. Use learning curves and precision of study estimates to plan further work |
-| Review semantics | Build a correction tracker | Add split, merge, automatic count and low-confidence review | Existing replay handles add, move and remove. A candidate is provisional. No automatic acceptance is permitted | Adapt existing contracts. Treat new edit types or highlighting as separate proposals |
+| Review semantics | Build a correction tracker | Add split, merge, automatic count and low-confidence review | Existing replay handles add, move and remove. Classified review adds reclassification | Preserve the original proposal and explicit completion. Keep masks and group separation internal |
 
 ### 3.5. Shared omissions and limitations
 
@@ -132,49 +132,34 @@ The [phone data descriptor][M] reports deliberate camera alignment parallel to t
 
 ## 4. Processing Pipeline Overview
 
-A **suggestion** is a proposed location before editing. An **eligible marker** is an accepted suggestion whose center passes the saved ROI rule. A **reviewed count** is the number of active IDs after correction and explicit completion. A **reference** is an independently established evaluation label. These four objects have different roles.
+A **suggestion** is a proposed center and class before editing. An **eligible marker** passes the confirmed ROI rule. A **reviewed target count** sums only the active named targets after correction and completion. A **reference** is an independent evaluation label. The flow below describes the future classified workflow. The interface pilot uses manual outlines and unclassified points.
 
 ```mermaid
 flowchart TD
-    F["Existing photograph"] --> I{"Decode and orient once"}
-    I -->|Invalid| E["Explain file failure and retain other imports"]
-    E -->|Retry| F
-    I -->|Valid| V["Inspect original detail and optional quality warnings"]
-    V --> R["Researcher adjusts ellipse"]
-    R --> G{"Valid contained ROI?"}
-    G -->|Adjust| R
-    G -->|No defensible fit| GAP["Keep file without count and record outline limitation"]
-    G -->|Yes| S{"Confirm ROI and choose starting route"}
-    S -->|Cannot assess| U["Researcher records unreviewable status with no count"]
-    S -->|Manual| M["Empty starting set"]
-    S -->|Interface test| T["Fixed simulated suggestions with permanent label"]
-    S -->|Future evaluated module| J["Freeze image, ROI, revision, sequence and settings"]
-    J --> P{"Selected method"}
-    P -->|Classical| C["Optional background correction then components or blobs"]
-    C --> W{"Plausible connected group?"}
-    W -->|Yes| D["Test local split or flag ambiguous group"]
-    W -->|No| L["Map candidates into canonical coordinates"]
-    D --> L
-    P -->|Learned| A{"Resolution policy"}
-    A -->|Single ROI crop| N["Box or point model, optional instance model"]
-    A -->|Overlapping tiles| N
-    N --> L
-    L --> O["Flag exclusions, reconcile eligible duplicates and flag uncertainty"]
-    J -->|Failure or cancellation| X["Keep prior review and offer manual route or retry"]
-    T -->|Failure or cancellation| X
+    F["Open one photograph and orient once"] --> I["Confirm target names and contamination declaration"]
+    I --> R{"Reliable proposed ellipse?"}
+    R -->|Yes| A["Inspect or adjust the ellipse"]
+    R -->|No| D["Draw an ellipse manually"]
+    A --> G{"Valid confirmed ROI?"}
+    D --> G
+    G -->|No defensible fit| GAP["Retain photograph without a count"]
+    G -->|Yes| S["Save input snapshot"]
+    S -->|Manual| M["Empty classified draft"]
+    S -->|Assisted| J["Find centers and restore image coordinates"]
+    J --> L["Check eligibility and reconcile duplicates"]
+    L --> C["Assign a named target, Contamination or Uncertain"]
+    C --> O["Show numbered proposals, exclusions and discrepancies"]
+    O --> Q{"Current input and explicit acceptance?"}
+    Q -->|Yes| H["New draft with eligible starting IDs"]
+    Q -->|Stale or declined| X["Preserve prior work and offer retry or manual review"]
+    J -->|Failure or cancellation| X
     X --> S
-    T --> B["Retain raw result and flag excluded centers"]
-    O --> B
-    B --> Q{"Current input and explicit acceptance?"}
-    Q -->|Stale or declined| X
-    Q -->|Accepted| H["New draft with eligible starting IDs"]
-    M --> Y["Inspect entire ROI, add, move, remove and save"]
-    H --> Y
-    Y -->|New outline or run| R
-    Y -->|Cannot assess| U
-    Y -->|Check exclusions and explicitly complete| Z["Freeze reviewed revision, including confirmed zero"]
+    H --> Y["Inspect entire ROI and add, move, remove or reclassify"]
+    M --> Y
+    Y -->|New inputs| I
+    Y -->|Cannot assess| U["Record unreviewable with no final counts"]
+    Y -->|Explicit completion| Z["Freeze target breakdown, contamination and uncertainty"]
     Z --> EX["Export from pinned revision and verified original"]
-    U --> NE["Preserve status and absent final count in permitted outputs"]
 ```
 
 The diagram describes intended behavior. On failure, cancellation or a stale response, retain prior work and recheck input identity before another attempt. The current [inspector][INS] exposes [unreviewable status][FIN] after a revision exists, including before counting starts. There is no equivalent action on the initial outline screen. If no valid ellipse covers the intended support, retain the file without a count and record the problem in the study. Resolve the need for a pre-outline status under Q03/Q05. Simulation remains a distinct test route.
@@ -183,18 +168,19 @@ The diagram describes intended behavior. On failure, cancellation or a stale res
 |---|---|---|
 | Decode, identity, orientation, visual inspection | Required | Every downstream coordinate depends on a single canonical frame |
 | Numerical quality checks | Recommended for study, conditional in use | Can warn about information loss. Warning thresholds need observed error and review data |
-| Confirmed ROI and inclusive center test | Required | Defines the reviewed region. Automatic initialization is optional |
+| Confirmed ROI and inclusive center test | Required | A proposed fit can save work. Only confirmation defines the reviewed region |
 | Photometric adjustment, denoising, scale normalization | Conditional | Each transform needs a failure it corrects. A learned branch must match its training input |
 | Choice of crop scale or tiling | Required decision for fixed-size models, tiling pending validation | Controls apparent target size and computational load |
 | Candidate generation and center extraction | Required for real assistance | Choose one producer per comparison. Classical, box, point and mask producers are alternatives |
-| Group splitting, secondary classifiers, mask prediction | Conditional | Add only for a demonstrated unresolved failure. Applying all three to every prediction is unnecessary |
+| Category assignment and review | Required for classified results | Unsupported evidence yields Uncertain. Keep the warning separate from declaration discrepancies |
+| Internal group separation, artifact filters, mask prediction | Conditional | Add only for a demonstrated unresolved failure. Applying all three to every prediction is unnecessary |
 | Coordinate restoration, eligibility, duplicate control and diagnostics | Required where applicable | Multiple views require reconciliation. A single nonduplicating point set needs no second suppression pass |
 | Human review, save, completion and consistent export | Required | The only route to a reportable number. Manual counting bypasses all detection steps |
 | Independent validation and failure recovery | Required before enabling a real module | Q12 applies across methods, including deterministic image processing |
 
 ## 5. Detailed Analysis of Processing Stages
 
-The common input to research methods is a read-only reference to canonical pixels, a saved ROI and versioned settings. The common output is a set of proposed centers with optional evidence and warnings. Cost comparisons describe expected operations and memory drivers. Only measured target-machine results can establish actual speed.
+The outline step uses a read-only reference to canonical pixels. Marker analysis adds the confirmed ROI, target names and IDs, contamination declaration and versioned settings. The output is a set of proposed centers and classes with diagnostics. Cost comparisons describe expected operations and memory drivers. Only measured target-machine results can establish actual speed.
 
 ### 5.1. Image ingestion, orientation and representation
 
@@ -300,7 +286,7 @@ Define which centers are eligible and reduce distraction from the background wit
 
 #### Necessity
 
-The saved outline and shared membership test are mandatory. Automatic suggestions for the outline are optional. Polygon editing and multiple dishes require further decisions.
+The saved outline and shared membership test are mandatory. Classified assistance proposes a fit and offers manual drawing when fitting fails. Polygon editing and multiple dishes require further decisions.
 
 #### Available techniques
 
@@ -312,7 +298,7 @@ Fit a circle manually and adjust the axes and clockwise angle. Optional initiali
 |---|---|---|---|
 | Researcher-adjusted ellipse | Directly specifies evaluated area and handles moderate obliquity | Variation between reviewers and uncertain inner versus outer rim | Small interaction cost, already available |
 | Hough circles | Simple initialization for nearly frontal views | Inner and outer rings compete. Sensitive to missing edges and radius search | Accumulator grows with location and scale search |
-| Contours plus RANSAC ellipse | Can reject outlier edge points and tolerate tilt | Short visible arcs make the fit unstable. May fit the holder | Moderate geometric processing, optional initializer |
+| Contours plus RANSAC ellipse | Can reject outlier edge points and tolerate tilt | Short visible arcs make the fit unstable. May fit the holder | First ellipse proposal to test |
 | Learned support mask | Can learn complex outlines under repeatable conditions | Needs a defined rim label and support masks. A mask requires conversion to current geometry | Highest development burden, defer |
 
 #### Applicability to this project
@@ -335,7 +321,7 @@ Reuse the existing Python and TypeScript geometry and T04 fixtures. OpenCV conto
 
 #### Recommendation
 
-Retain the user outline. Use a peripheral flag instead of hard rim erosion. Evaluate initialization only if outline time or variability is material. Avoid rectification unless its transform is identifiable, invertible in the required domain and improves the complete task.
+Compare contour fitting with RANSAC against a circle control, keeping the researcher-confirmed ellipse authoritative. Use a peripheral flag instead of hard rim erosion. Avoid rectification unless its transform is identifiable, invertible in the required domain and improves the complete task.
 
 #### Experimental validation
 
@@ -532,7 +518,7 @@ Box models regress object extent and score. Point models learn peaks or sets of 
 
 #### Applicability to this project
 
-Use a pooled visible-target label only if researchers agree on inclusion across appearances. Retain original public class metadata for error analysis. Merging classes requires remapping and rescoring predictions under a common target definition. A published 24-class mean average precision (mAP) cannot be converted algebraically to one-class AP.
+Pool visible instances only to compare localization methods. Include contamination locations where independently labeled. Retain original public class metadata and explicit mappings for error analysis. A published 24-class mean average precision (mAP) cannot be converted algebraically to one-class AP or establish accuracy on a researcher's palette.
 
 For a box model use the midpoint as the first marker hypothesis. For a point model train local maxima around annotated points with a documented spatial width, optional subpixel offsets and a peak decoder. Points alone do not supervise physical extent. For a semantic or instance model compare an area centroid with an interior distance maximum when a centroid falls outside a concave component. Compare all models as point sets before comparing any richer labels.
 
@@ -548,7 +534,7 @@ TorchVision provides reference pre-trained detectors and instance models. Ultral
 
 #### Recommendation
 
-Prioritize a compact box model using public phone supervision when available. Advance the point alternative in parallel in the evaluation design when local clicks are reliable and cheaper. Prefer a higher-cost mask or offset model only if the residual error warrants it. Do not place a foreground gate in front of a detector until its missed-target cost has been quantified.
+Test a verified reusable box detector first. If reuse fails, compare a compact model trained with public phone boxes. Consider a point model when local clicks are reliable and cheaper. Prefer a higher-cost mask or offset model only if the residual error warrants it. Do not place a foreground gate in front of a detector until its missed-target cost has been quantified.
 
 #### Experimental validation
 
@@ -584,7 +570,7 @@ On a plausible foreground component compute its Euclidean distance to background
 
 #### Applicability to this project
 
-First determine whether close-pair errors arise before or after suppression. For a proposed split, keep either the parent or its children, never both. Treat uncertain parent-child relations as diagnostic evidence in the run. In the current review vocabulary an undercount can be repaired with a move and addition, an overcount with a removal. Dedicated split and merge gestures would extend scope.
+First determine whether close-pair errors arise before or after suppression. For a proposed split, keep either the parent or its children, never both. Treat uncertain parent-child relations as diagnostic evidence in the run. A reviewer can move and add a point for a missed neighbor, remove a duplicate or reclassify an existing point. A group has no editable numeric weight.
 
 #### Failure modes
 
@@ -649,6 +635,8 @@ Use the detector’s documented post-processing, TorchVision NMS, SAHI utilities
 
 Begin with one transparent merge policy per representation. Inspect boundary conflicts, size outliers, repeated scores near threshold and unusually inconsistent tile predictions. Keep neutral scores internal until calibration and human benefit are shown. Low predicted risk cannot bypass completion.
 
+**Class assignment.** A localization score measures a different event from correct assignment to a named target or contamination. Compare the [proposed classification policy](design/computer_vision_pipeline.md#3-propose-a-class-for-each-center) with an all-Uncertain starting set. Validate the class mapping on independent examples and abstain for unsupported names or ambiguous evidence. The contamination declaration prompts a consistency check. It supplies no labels. Keep the nonblocking Uncertain warning visible even if no confidence scores are shown.
+
 #### Experimental validation
 
 Save pre- and post-merge predictions for the same input. Examine seam duplicates, retained close pairs, false positives on empties, missed targets after each filter, cap hits, calibration by device and workload with and without warnings. Test sensitivity to confidence and overlap thresholds on development data only.
@@ -661,7 +649,7 @@ Save pre- and post-merge predictions for the same input. Examine seam duplicates
 
 #### Purpose
 
-Ensure the number reported for a photograph is exactly the number of accepted active locations at a specific saved revision.
+Reproduce the location and class of each item contributing to a reported count at a specific saved revision.
 
 #### Necessity
 
@@ -669,7 +657,7 @@ Required. Pipeline confidence, a predicted scalar and an empty candidate cannot 
 
 #### Available techniques
 
-Use stable marker IDs and replay the saved add, move and remove operations over an immutable starting set. Store optional evidence such as a box or score in the run, linked by marker ID. Separate the raw run, eligible starting set, current active set and frozen result.
+Use stable IDs and numbers. Replay add, move, remove and reclassify operations over the immutable starting set for classified reviews. Store optional evidence such as a box or score in the run, linked by marker ID. Separate the raw run, eligible starting set, current active set and frozen result.
 
 #### Comparative evaluation
 
@@ -682,9 +670,9 @@ Use stable marker IDs and replay the saved add, move and remove operations over 
 
 #### Applicability to this project
 
-For starting IDs $S$ and active IDs $A$, the current total is $|S|+|A\setminus S|-|S\setminus A|=|A|$. Moves preserve identity. Removing a manual addition reverses a net addition. `final_count` equals $|A|$ only in status `reviewed`. Unstarted, draft and unreviewable records have a missing final count. A failed or cancelled job cannot change the active review.
+The starting set plus net additions minus net removals gives **all active markers**. In unclassified reviews this is the count on completion. For [classified reviews](data_model.md#classified-reviews), `final_count` is the sum of named target counts on completion. Count contamination and Uncertain separately. Reclassification can change the target total without changing the active set. Unstarted, draft and unreviewable records have no final counts. Failed or cancelled jobs cannot change the active review.
 
-Bind a run to image identity and digest, input revision and sequence, ROI snapshot, settings, module and version, and job ID. Proposed research metadata adds a weight digest, preprocessing and transform versions, raw and suppressed candidates, runtime configuration, warnings and stage timings. Keep parameters and prompts separate from viewer state. The adapter cannot access working edits. Reject stale results and require explicit acceptance into a distinct review. Preserve source after every correction. Changed inputs start afresh. Corrections to completed results create a child draft preserving the basis of the prior result.
+Bind a run to image identity and digest, input revision and sequence, proposed and confirmed outlines, target list, contamination declaration, settings, module and version, and job ID. Proposed research metadata adds a weight digest, preprocessing and transform versions, raw and suppressed candidates, runtime configuration, warnings and stage timings. Keep parameters and prompts separate from viewer state. The adapter cannot access working edits. Reject stale results and require explicit acceptance into a distinct review. Preserve source after every correction. Changed inputs start afresh. Corrections to completed results create a child draft preserving the basis of the prior result.
 
 #### Failure modes
 
@@ -700,7 +688,7 @@ Use a read-only processor producing immutable candidates. Keep compute away from
 
 #### Experimental validation
 
-Extend T05–09 and T12 with empty runs, excluded suggestions, late completion, interrupted processing, retries, changed weights, replacement ROI and child corrections. Compare IDs and coordinates as well as counts across replay and outputs. Test that prior reports reproduce without the model installed.
+Keep T05–09 and T12 as regression checks. Use [T15–T21](test_plan.md#classified-review-cases) for classified proposals, edits, warnings and output agreement. Compare IDs, positions, labels and counts. Prior reports must reproduce without a model installed.
 
 #### References
 
@@ -708,11 +696,11 @@ Extend T05–09 and T12 with empty runs, excluded suggestions, late completion, 
 
 ## 6. Comparison of Alternative Pipeline Architectures
 
-All assisted variants begin with the same canonical image and confirmed ellipse and end with the same acceptance, correction and export rules. Effort is relative to the existing application and includes evaluation, maintenance and deployment. The estimates below are qualitative.
+The localization comparisons below use the same canonical image and confirmed ellipse. Each producer hands its centers to the same assignment, correction and export steps. Effort is relative to the existing application and includes evaluation, maintenance and deployment. The estimates below are qualitative.
 
 | Architecture | Expected strengths | Main limitations | Data requirements | Hardware requirements | Development effort | Project suitability |
 |---|---|---|---|---|---|---|
-| Manual points only | Works immediately and exposes actual human effort | Time, fatigue and observer variation | Independent references for evaluation | Existing desktop | Already implemented on Linux | Required control and fallback |
+| Manual points only | Establishes actual human effort with the same palette | Time, fatigue and observer variation | Independent references for evaluation | Existing desktop | Unclassified entry works on Linux. Classified entry is planned | Required control and fallback |
 | Classical contrast → components or extrema → selective watershed | Inspectable, easy to trace failure to a stage | Sensitive to scale, polarity, contacts and artifacts | Development examples and independent evaluation, no fitting set required for fixed rules | CPU, multiple full-image arrays | Low to moderate. Tuning can grow | First algorithmic baseline and possible final choice |
 | Classical proposals → shallow classifier → local split | Targets a recurring false-positive pattern with modest annotation | Irrecoverable errors upstream and many coupled parameters | Representative proposals with hard negatives | CPU, potentially costly pixel features | Moderate | Use when proposals have good recall |
 | Single-crop compact detector → global centers | Short path, contextual discrimination and simple packaging relative to tiled inference | Loses small targets, label and domain dependency | Boxes for fitting, points for evaluation | Training accelerator useful, CPU inference to profile | Moderate | Essential learned control, viable if scale permits |
@@ -765,12 +753,12 @@ B's earlier uncertainty about AutoCellSeg, dedovskaya and the study scripts is r
 | Resource | Scope and labels | Access and license | Domain limitation and recommended use |
 |---|---|---|---|
 | [Makrai et al.][M] and [Figshare v3][MF] | 369 photographs from LG Nexus 5X, iPhone 6 and Huawei P30 Lite, 24 categories, 56,865 boxes, metadata and COCO, tabular, VOC and YOLO labels | Versioned deposit and download entry verified, CC BY 4.0. Files were not downloaded here | First public phone transfer trial. Limited backgrounds, near-parallel views and small independent image count. Check for repeated dishes and representation of empty plates |
-| [AGAR][GA] | 18,000 photographs, two camera systems, four appearance groups, five target categories and separate nuisance labels in the local release | Official page offers research signup and specifies CC BY-NC 2.0. Local COCO v1.0 has matching license metadata | Available now for protocol debugging, stress cases and optional pretraining. Evaluate groups separately. Check permitted use before transferring artifacts |
+| [AGAR][GA] | 18,000 photographs, two camera systems, four appearance groups, five target categories and separate defect and contamination labels in the local release | Official page offers research signup and specifies CC BY-NC 2.0. Local COCO v1.0 has matching license metadata | Available now for protocol debugging, stress cases and optional pretraining. Evaluate groups separately. Check permitted use before transferring artifacts |
 | [Egli and Moucka, Dryad][DY] | 108 plates imaged using two phones and standardized and handheld conditions. Five archives contain original photographs and app screenshots | Public archive listings, [Dryad CC0 policy][DC]. Verify item contents and notices before reuse | Potential shift set. Listing does not establish a machine-readable manual reference for each file. Recover pairing and independent labels first. Screenshots are unsuitable as truth |
 | [Ferrari clinical segments][F] | About 28,500 labeled image segments for aggregate size classification | Publication verified, current direct download and dataset terms unresolved | Conceptual basis for a group checker. No complete phone-plate evaluation |
 | [Synthetic project fixtures][P15] | Orientation, asymmetric landmarks, outline and replay checks | Local test assets | Geometry and recovery only. Exclude from detector performance claims |
 
-**Independent audit of the available AGAR release.** I aggregated the local `datasets/dataset_agar/data/dataset/annotations.json` without modifying it. SHA-256 was `85b356edf9e7e78f258bdca0859bf6d04ed6e3590e9fffcd43215c7b88035b0a`. The findings below describe that copy. The directory is ignored by Git. Recheck the digest before reproducing these totals elsewhere.
+**Independent audit of the available AGAR release.** I aggregated the local `datasets/ds_agar/data/dataset/annotations.json` without modifying it. SHA-256 was `85b356edf9e7e78f258bdca0859bf6d04ed6e3590e9fffcd43215c7b88035b0a`. The findings below describe that copy. The directory is ignored by Git. Recheck the digest before reproducing these totals elsewhere.
 
 | Check | Observed | Implication |
 |---|---|---|
@@ -783,9 +771,22 @@ B's earlier uncertainty about AutoCellSeg, dedovskaya and the study scripts is r
 
 **Why the cap matters.** Consider a hypothetical perfect prediction for every recorded target in this release, pooled into a single class, before any ROI or annotation exclusions. With at most 100 predictions retained per image, summing $\min(n_i,100)$ over nonnegative counts gives 305,065 possible matches for 336,442 targets. The ceiling on pooled recall would be **90.67%**, even with perfect locations. This arithmetic bound applies only to that population and cap. The [reference evaluator][CE] applies its limit per image and category when categories are active. Class-specific evaluation and a cropped or filtered test set have different bounds.
 
-These are annotation-file checks and selected visual inspections. They do not verify every image, bounding box, plate identity or count. Derive splits from validated metadata and group repeated views. Use original annotation semantics for published-benchmark reproduction and separate derived labels for the project’s pooled-center task. Never import AGAR's countability cutoff into Q05. A reviewed project zero remains distinct from any dataset code.
+These are annotation-file checks and selected visual inspections. They do not verify every image, bounding box, plate identity or count. Derive splits from validated metadata and group repeated views. Use original annotation semantics for published comparisons. In a derived localization task, preserve contamination labels separately from defects. Verify coverage before scoring contamination. A dataset's categories cannot establish the lab's species assignments. Never import AGAR's countability cutoff into Q05. A reviewed project zero remains distinct from any dataset code.
+
+#### Exploratory observations from the earlier proposal
+
+The design notes at `b4b3de5` compared local AGAR files with the 369 public phone photographs in `datasets/ds_solymosi/`. They did not retain measurement scripts. These observations motivate comparisons and need reproduction before quantitative use. The phone photographs are distinct from the lab's intended transfers.
+
+| Reported observation | Limit and implication |
+|---|---|
+| In sampled groups, 95–98% of AGAR bright/dark centers were darker than nearby background, while 99% of lower-resolution centers and 93% of phone centers were brighter. A yellow shift occurred in 86–96% of sampled AGAR objects and 10% on phones. | About 180–930 locations from 24–60 plates per group were compared with the area outside each box. Test both polarities. Repeated points on one plate are dependent. |
+| A Lab color distance of at least 5 separated 82–96% of sampled centers from their surroundings. Requiring three times the local variation yielded 66–93%. | Compare local color residuals against a simple intensity control. Neither figure measures false positives from printing or glare. |
+| Estimated neighbor overlap was 38% on countable AGAR plates and 56% for plates with 101–300 colonies. | Inscribed circles approximate bounding boxes. Evaluate close pairs against real point references. |
+| About 7% of phone labels lay in the outer 10% of the estimated radius and 1.5% in the outer 4%. The median was 108 labels per plate and 28% exceeded 200. | Half the image size approximated the radius on close crops. Check peripheral inclusion and object caps separately. These files cannot resolve Q03. |
 
 ### 7.4. Pretrained models and model weights
+
+The later [reuse brief](research/deep-research_agent-3.md) nominates WFSR detector boxes and NOVA as a fallback. Treat them as candidates for the [localization comparison](design/computer_vision_pipeline.md#2-propose-centers-inside-the-confirmed-roi). The original inventory below predates that brief. No checkpoint has demonstrated the lab's classified workflow or its Windows resource limits.
 
 | Artifact | Access established | What remains unknown | Disposition |
 |---|---|---|---|
@@ -827,15 +828,15 @@ Effort describes incremental implementation work. **Low** means direct reuse plu
 
 ### 9.1. Initial baseline
 
-Use **two controls**. First, independently time manual entry from an empty set in the current application. Second, use a locked classical method with a confirmed ellipse, full-resolution crop and context, a documented channel and polarity, an adaptive threshold, connected components, conservative candidate checks and selective distance watershed. Keep global thresholding and no-split versions as controls. Test LoG independently when foreground masks are fragmented. Use external counters only when inputs, settings and reference definitions can be reconciled.
+Use **two controls**. First, time manual classified entry from an empty set with the same palette as the assisted condition. Second, use a locked classical method with a confirmed ellipse, full-resolution crop and context, a documented channel and polarity, an adaptive threshold, connected components, conservative candidate checks and selective distance watershed. Keep global thresholding and no-split versions as controls. Test LoG independently when foreground masks are fragmented. Use external counters only when inputs, settings and reference definitions can be reconciled.
 
 This choice is justified by existing library support and direct classical colony studies by [Geissmann][O] and [Zhang][Z]. It requires representative evaluation images even though it can start without a fitted model. If marked artifacts dominate and the generator retains targets, test a shallow classifier. If proposals miss whole groups or faint targets, switch to a different generator before refining the filter.
 
 ### 9.2. Primary candidate architecture
 
-**Keep one processor boundary and prioritize a compact, one-target box detector with experimentally selectable resolution.** Use public phone boxes to initialize a first comparison. Keep the full-resolution ROI, optional tile plan and transform metadata outside the model. Post-process globally, emit editable centers and preserve diagnostic evidence. Choose the single-crop version if tiling adds no worthwhile benefit. The evidence supports the comparison, with moderate confidence in transfer and low confidence in any particular checkpoint or speed.
+**Evaluate outline fitting, center proposals and assignment independently.** Compare a robust ellipse fit with the circle and manual controls. For localization, test a reusable box detector before investing in training. Keep the full-resolution ROI, tile plan and transform metadata outside the model. Compare the same weights on one crop and overlapping tiles, then test a compact detector with public phone supervision if reuse fails. Choose a single crop if tiling adds no worthwhile benefit.
 
-This assumes the target definition permits pooling and that centers can be identified consistently. If size labels are unreliable or point collection is substantially easier, prioritize a point head. If the detector improves raw recall but induces more missed errors after correction, retain manual or classical entry pending a revised workflow trial.
+Use manual labels on suggested points as a control for any proposed class assignment. Check confidence in the assignment separately from confidence in the point. If size labels are unreliable or point collection is substantially easier, compare a point head. If higher raw recall induces more residual errors after correction, retain manual or classical entry pending a revised workflow trial.
 
 ### 9.3. Alternative approaches
 
@@ -851,7 +852,7 @@ This assumes the target definition permits pooling and that centers can be ident
 ### 9.4. Incremental development strategy
 
 1. **Protect the pilot.** Finish M2/M3 using deterministic fixtures. Test source labels, recovery, replay and exports. Do not use a real detector to complete simulation tests.
-2. **Characterize the task.** Inventory routine transferred files and collect independent annotations on existing photographs. Agree on the decision rule and acceptable errors before opening a final test set. Establish manual timing.
+2. **Characterize the task.** Inventory routine transferred files and collect independent annotations on existing photographs. Agree on the decision rule and acceptable errors before opening a final test set. Establish manual timing with the same classified palette.
 3. **Build a research harness outside the live review state.** Replay the same image and ROI snapshots through each producer. Save mapped suggestions, exclusions, errors and timing. Verify geometry and dataset adapters before interpreting accuracy.
 4. **Compare frozen controls and learned candidates.** Use the experiments in Section 10. Investigate failure-specific alternatives only on development groups. If evidence is inadequate, report uncertainty and preserve the working manual route.
 5. **Test the selected deployment path.** Compare source and exported model, then CPU runtimes only as needed. Exercise offline failure modes and the full human study on Windows 11. Keep reference labels hidden from participants.
@@ -859,15 +860,17 @@ This assumes the target definition permits pooling and that centers can be ident
 
 ### 9.5. Decision points
 
-Adopt now the canonical frame, authoritative ROI, individual starting markers, independent references and reproducible evaluation. Keep method family, class pooling, resolution, split policy for contacts, runtime, precision and alert thresholds configurable in research. Freeze them before final testing. The first blocking decision is whether readers agree on the same instances. The last is whether assistance improves completed work within agreed quality limits. Neither an impressive public mAP nor a small pilot can close both decisions.
+Adopt now the canonical frame, authoritative ROI, individual starting markers, independent references and reproducible evaluation. Keep the localization method, resolution, internal separation policy, classification model, runtime and abstention thresholds configurable in research. Freeze them before final testing. The first blocking decision is whether readers agree on the same instances. The last is whether assistance improves completed work within agreed quality limits. Neither an impressive public mAP nor a small pilot can close both decisions.
 
 ## 10. Experimental Evaluation and Validation Plan
 
-### 10.1. Distinguish three questions
+### 10.1. Evaluation questions
 
 | Question | Controlled input and endpoint | Primary comparison |
 |---|---|---|
+| Does fitting help? | Uncropped photograph, reference ellipse and peripheral centers | Area overlap, excluded points, adjustment time, acceptance and failure |
 | Does the processor find the right instances? | Freeze original image, independently confirmed ROI and reference. Score eligible automatic centers before any edits, including results a user might decline | Matched point errors, per-plate count errors, failures and coverage on identical inputs |
+| Are the proposed classes useful? | Fixed centers and an independent palette-specific reference, then the original proposed centers | Per-species and contamination confusion, coverage, abstention, residual errors and relabeling effort |
 | Does the complete workflow help? | Let researchers outline, accept or reject suggestions, correct, save and complete. Score frozen results against an independent reference | Assisted versus manual reviewed errors, reviewability decisions and total elapsed time |
 | Can this implementation ship? | Frozen model and settings, actual offline Windows application, representative sessions and failure injection | Equivalence, resource use, cancellation, recovery and revision integrity |
 
@@ -876,9 +879,9 @@ The product decision should be based on reviewed quality and workload together. 
 ### 10.2. Sampling and independent reference
 
 1. **Inventory unchanged existing files.** Record pseudonymous plate and repeated-view group, session, device family if known, format, dimensions, orientation, transfer or recompression evidence, fraction covered by the dish, obliquity, visible artifacts, apparent contrast, target size and proximity, reference count and reviewability. Record missing metadata explicitly. Keep original photographs under local management.
-2. **Sample routine work and difficult cases separately.** Use a consecutive or otherwise representative sample to estimate expected workload. Supplement with glare, edge cases, clipped dishes, empty plates, close pairs, atypical appearances and high counts for stress tests. Present challenge-set results separately unless population weights are justified. The reports’ suggestions of roughly 20–50 images are exploratory proposals. No fixed number is justified as sufficient for validation.
-3. **Create a short annotation guide before fitting.** Define target inclusion, where to place a center for irregular shapes, how to handle a center on the ROI boundary, partial visibility, non-target marks, ambiguous groups and unreviewable images. Mark one point per agreed visible target. Add boxes to a stratified subset for projected widths, size-dependent tolerances and box evaluation. Request true masks only for a defined mask experiment.
-4. **Estimate observer uncertainty.** Have two researchers independently mark an overlapping stratified sample without proposed markers or prior totals. Preserve both raw sets, disagreement counts, matched-center distances, reviewability agreement and time. Adjudicate disagreements with a documented rule or independent third reader. Use a repeat subset to estimate within-reader variation. Keep unresolved regions designated in advance and report their frequency.
+2. **Sample routine work and difficult cases separately.** Use a consecutive or otherwise representative sample to estimate expected workload. Supplement with glare, edge cases, clipped dishes, empty, contamination-only and mixed plates, close pairs, atypical appearances and high counts for stress tests. Present challenge-set results separately unless population weights are justified. The reports’ suggestions of roughly 20–50 images are exploratory proposals. No fixed number is justified as sufficient for validation.
+3. **Create a short annotation guide before fitting.** Define target inclusion, where to place a center for irregular shapes, how to handle a center on the ROI boundary, partial visibility, non-target marks, ambiguous groups and unreviewable images. Mark each visible target and contamination instance, recording its expected class or unresolved assignment independently of localization. Add boxes to a stratified subset for projected widths, size-dependent tolerances and box evaluation. Request true masks only for a defined mask experiment.
+4. **Estimate observer uncertainty.** Have two researchers independently draw the outline and label points on an overlapping stratified sample without proposed markers or prior totals. Preserve both raw sets, disagreement counts, matched-center distances, reviewability agreement and time. Adjudicate disagreements with a documented rule or independent third reader. Use a repeat subset to estimate within-reader variation. Keep unresolved regions designated in advance and report their frequency.
 5. **Preserve independent references.** Standardize the evaluation ROI independently of candidate output. Where feasible annotate visible targets across the full intended support before applying any experimental outline. Keep an adjudicated ROI as well as the operator ROI. Evaluate how many reference targets a user outline alone excludes. Never treat the corrections to the evaluated system as its own ground truth.
 6. **Separate exact and partial evidence.** On plates with unresolved groups, do not force a single exact reference. Score explicitly labeled regions separately with a predefined ignore rule for centers in unknown areas. Report how many predictions and references are excluded. Use exact plate MAE only for fully adjudicated countable or confirmed empty cases. Retain unknown and unreviewable cases in status and coverage analyses.
 
@@ -894,9 +897,9 @@ Estimate public-to-local transfer on development groups before any local optimiz
 
 **Localization.** Define candidate and reference centers in canonical pixels. On development images estimate a defensible distance tolerance from repeat annotations and target size. Use a fixed tolerance within a calibrated scale stratum or a prespecified fraction of a reference diameter, with sensitivity analysis. Avoid basing the allowed error on a predicted box that can expand to win matches. Keep spatial matching independent of the one-pixel transport requirement.
 
-For a fixed operating point, form permitted point pairs within the tolerance. Find a **maximum-cardinality one-to-one matching**, minimizing total distance among matchings of equal size. A gated bipartite solver or padded assignment with explicit unmatched costs can implement this. Forbidding impossible edges and prioritizing the number matched avoids a nearest-neighbor collision or a globally cheap but invalid pairing. Test ties, two predictions for one reference, nearby pairs and empty sets. [Assignment routine][LS]
+For a fixed operating point, form permitted point pairs within the tolerance without consulting their labels. Find a **maximum-cardinality one-to-one matching**, minimizing total distance among matchings of equal size. A gated bipartite solver or padded assignment with explicit unmatched costs can implement this. Forbidding impossible edges and prioritizing the number matched avoids a nearest-neighbor collision or a globally cheap but invalid pairing. Test ties, two predictions for one reference, nearby pairs and empty sets. [Assignment routine][LS]
 
-Let $TP$ be matched pairs, $FP$ unmatched predictions and $FN$ unmatched reference points. For exact, common support,
+Let $TP$ be matched pairs, $FP$ unmatched predictions and $FN$ unmatched reference points. For all locations on exact, common support,
 
 $$
 \hat n-n=FP-FN,\qquad
@@ -908,7 +911,9 @@ A hypothetical plate with 50 references, 45 matches, five extra predictions and 
 
 Report pooled micro precision, recall and F1 along with distributions of per-plate results. State the denominator for each macro average. Mark undefined ratios explicitly. For example, an empty reference has no defined recall. Track false-positive counts and the fraction of empty plates with any suggestion separately. For nonempty plates with no detections, recall is zero. Report matched-distance quantiles alongside recall to expose selection bias.
 
-**Counts.** For $N$ plates with a valid reference and numerical prediction, let $e_i=\hat n_i-n_i$. Report error in colonies per plate.
+**Assignments.** For spatially matched pairs with known references, cross-tabulate each named species and contamination against all predicted classes, including Uncertain. Report unresolved references separately. For each class report unmatched points and assignments into and out of that class. A wrong species is one location match but a miss for the true class and an extra for the predicted class. Record the fraction assigned, error among assigned points and unresolved count before and after review. The location identity above does not give the error in target totals when classes differ.
+
+**Counts.** Apply the following separately to each species, their sum and contamination on the adjudicated support. For $N$ plates with a valid reference and numerical prediction, let $e_i=\hat n_i-n_i$. Report error in colonies per plate.
 
 $$
 \mathrm{bias}=\frac{1}{N}\sum_i e_i,\qquad
@@ -940,7 +945,8 @@ Run experiments in a predeclared order on the same source groups, adjusting only
 | Do boxes justify their cost? | Point and box supervision with matched plates, then matched annotation time | Separate modeling differences from the number of independent examples affordable |
 | Does additional processing help? | Raw RGB versus each photometric transform, or no classifier versus a trained filter | Measure effects on small and faint targets. Retrain when the input distribution changes |
 | Can the model be shipped? | Source runtime, FP32 export, optional INT8 or alternate runtime on identical pixels | Compare final centers, count differences, threshold flips, CPU latency and memory. Use representative development calibration data for static quantization |
-| Do warnings help? | Same suggestions with or without prioritized inspection | Test whether warnings reduce time or hide high-confidence errors and unmarked areas |
+| Does assignment help? | Identical centers with all-Uncertain or evidence-based initial classes | Check time, misclassification, residual errors and abstention by class |
+| Do optional confidence cues help? | Same suggestions with or without prioritized inspection, retaining required warnings | Test whether warnings reduce time or hide high-confidence errors and unmarked areas |
 
 Group results by device, apparent size and spacing, density, contrast, polarity, artifacts, boundary distance and obliquity. Report samples and uncertainty per stratum. A large collection of tiles from a few dishes supplies few independent experimental units. Use paired differences with confidence intervals obtained by resampling independent plate or session groups. Keep views and compared conditions together. Estimate model training variation separately. For repeated reviewer studies, account for reader and plate effects with a crossed analysis or appropriate clustered resampling. Use pilot variance and stakeholder-relevant differences to plan confirmatory sample size.
 
@@ -950,8 +956,8 @@ Compare manual-from-empty, selected classical assistance and the leading learned
 
 | Measure | Capture | Interpretation |
 |---|---|---|
-| Reviewed correctness | Count errors, residual misses, extras, center displacement, unreviewable agreement and inappropriate numerical completions | Primary quality outcome after correction |
-| Work required | Gross adds, removals, moves, undo/redo, restarts, abandoned assistance and accepted unchanged suggestions | Count gestures separately from net saved changes. Study-only observation or local logs are needed for discarded operations |
+| Reviewed correctness | Species, target-total and contamination errors, unresolved assignments, residual misses, extras, center displacement, unreviewable agreement and inappropriate numerical completions | Primary quality outcome after correction |
+| Work required | Gross adds, removals, moves, reclassifications, undo/redo, restarts, abandoned assistance and accepted unchanged suggestions | Count gestures separately from net saved changes. Study-only observation or local logs are needed for discarded operations |
 | Elapsed time | File selection to saved completion, with import, outlining, processing wait, inspection, correction and save intervals. Time exports separately | Include setup, retries and fallback under the originally assigned condition. Avoid double-counting concurrent intervals |
 | Failure and coverage | Fraction returning candidates, explicitly accepted runs, completed counts, unresolved cases, warnings and full manual recounts | Distinguish an accepted starting set from a confirmed result. Report reasons and reference status |
 | Observer effects | Errors retained from suggestions, unmarked misses, manual-only disagreement, order and fatigue | Check whether confidence cues bias attention away from missed regions |
@@ -974,6 +980,7 @@ Priority reflects potential for an undetected wrong result or a blocked workflow
 
 | Risk or failure mode | Cause | Consequence | Detection or mitigation | Priority |
 |---|---|---|---|---|
+| Unjustified assignment | An unsupported name, ambiguous appearance or forced agreement with a declaration | Wrong species or contamination counts despite correct locations | Validate name mapping, use Uncertain, inspect disagreement and measure class errors against independent labels | Critical |
 | Input information lost | Saturation, occlusion, severe blur or visually inseparable mass | Multiple totals fit the same pixels | Region inspection, independent review and unreviewable status. Avoid invented detail | Critical |
 | Reference excludes visible targets | Incorrect outline, unrepresentative edge convention | Apparently accurate detector on incomplete support | Compare intended support and operator ROI against independent centers | Critical |
 | Misalignment | EXIF applied twice, axes exchanged, tile origin or padding error | Correct-looking totals with displaced markers | Asymmetric round trips through overlay and full export, T03–04 | Critical |
@@ -996,7 +1003,7 @@ Priorities indicate the order in which answers can change the research design. P
 
 | Priority and question | Decision affected and reason | Evidence and route to resolution |
 |---|---|---|
-| First — What is one eligible target? Are visually distinct appearances pooled? (Q11) | Determines label map, negatives and whether one-class localization is valid | Researchers independently annotate difficult existing examples, agree on inclusion and document exceptions |
+| First — Which instances and assignments can readers agree on? | Q11 fixes the palette and totals. Remaining uncertainty concerns visual evidence, touching objects and supported mappings | Independently label existing cases and measure agreement for centers and assignments separately |
 | First — When is a total indefensible? (Q05) | Governs unresolved contacts, clipped rims, obscured regions and denominator for numerical evaluation | Adjudicate example plates and define reviewable, ambiguous-region and unreviewable handling without importing public cutoffs |
 | First — Which files actually arrive? (Q01, Q03) | Affects codecs, orientation, ROI feasibility, one-dish assumption, color and scale | Inspect unaltered transfers from represented devices and record dimensions, EXIF, obliquity, clipping and multiple dishes |
 | First — What are the actual size, shape, contrast, spacing, illumination and density distributions? (Q04) | Determines useful resolution, polarity, geometric filters, tile and proposal limits | Measure points and a box subset across routine and challenge images, separated by device and session |
@@ -1005,7 +1012,7 @@ Priorities indicate the order in which answers can change the research design. P
 | Before selecting a method — How much correction and delay are acceptable? (Q07, Q12) | Determines whether assistance beats manual entry and whether additional compute is worthwhile | Observe timed manual and assisted pilots, including refusal, alert burden, repeated outlines and error recovery |
 | Before deployment design — Which CPU, RAM and optional accelerators are available? | Determines tile batching, runtime, training access and packaging | Inspect the intended PC and training resources, then measure representative cold and warm runs. No inventory policy is needed |
 | Before distribution — Which dependencies, datasets and checkpoints may be used? | Can disqualify an otherwise strong architecture | Check actual distribution plans, notices and terms with the project owner for each pinned artifact |
-| Before integration — What belongs in reports and new controls? (Q06, Q10–13) | Determines whether masks, categories, polygons, confidence cues or extra edit operations are justified | Review actual exports and pilot issues, count repeated failures, and approve any change to requirements and tests separately |
+| Before integration — What belongs in reports and new controls? (Q06, Q10–13) | Determines whether features beyond the agreed labels and four edits, such as polygons or confidence cues, are justified | Review actual exports and pilot issues, count repeated failures, and approve any change to requirements and tests separately |
 
 ## 13. Consolidated Decision Matrix
 
@@ -1014,23 +1021,24 @@ Priorities indicate the order in which answers can change the research design. P
 | Processing stage | Preferred candidate | Alternative | Recommendation status | Confidence | Required validation |
 |---|---|---|---|---|---|
 | Image identity and frame | Existing Pillow path and canonical coordinates | New decoder if Q01 requires | Adopt | High | All EXIF, color and round-trip tests |
-| Visual QC and status | Explicit reviewability and confirmed zero | No result if unresolved | Adopt | High | Q05 examples, T07 |
+| Visual QC and status | Explicit reviewability and confirmed zero | Individual Uncertain markers allow completion | Adopt | High | Q05 examples, T07 and T18 |
 | Numerical quality flags | Local blur, clipping and contrast | Learned triage | Investigate | Low | Error association and warning burden |
 | ROI | Confirmed circle or ellipse, inclusive centers | Assisted initializer | Adopt | High | Q03, rim sensitivity and outlines |
-| Automatic outline | Contours or circle fit with confirmation | Learned mask | Defer | Moderate | Repeated manual difficulty and setup time |
+| Automatic outline | Robust contour fit with confirmation | Circle control and manual drawing | Prioritize | Moderate | Intended ring, exclusions, adjustment time and failure recovery |
 | Hard rim erosion or hidden target inpainting | Preserve visible evidence | Flag for review | Exclude | High | Conflicts with inclusion or evidence integrity |
 | Photometric preparation | Defined minimal control plus tested residual | CLAHE or color transform | Conditional | Moderate | Demonstrated weak-contrast gain by branch |
 | Classical localization | Adaptive components and selective watershed | Multiscale extrema | Prioritize | Moderate | Proposal recall, artifacts and timed corrections |
 | Traditional ML | Shallow candidate classifier | Pixel classifier | Conditional | Moderate | Good candidate recall, persistent false positives |
-| Learned localization | Compact box detector | Center heatmap | Prioritize | Moderate | Transfer, eligibility, correction time and rights |
+| Learned localization | Reusable box detector, then compact model if needed | Center heatmap | Prioritize | Moderate | Transfer, eligibility, correction time and rights |
 | Point supervision | Center heatmap with peak decoding | Box midpoint | Investigate | Moderate | Reader agreement, labeling time and close-pair recall |
 | Resolution | Paired crop and tile study | Larger single input | Prioritize | Moderate | Separate training and inference effects on local files |
 | Contacts | Selective marker watershed or learned centers | Instance masks or offsets | Conditional | Moderate | Merge and split errors on resolvable groups |
 | Masks and prompt tools | Targeted annotation experiment | Independent manual outlines | Defer | Low | Demonstrated need, correction quality and prompt cost |
 | Scalar or density-only output | Individual markers required | Separate future task under Q11 | Exclude | High | Current workflow requires editable instances |
 | Duplicate control | Global mapping and representation-specific reconciliation | Tile ownership with association | Prioritize | Moderate | Seam, rim, cap and adjacent-instance stress tests |
+| Classified markers | Named targets, contamination and Uncertain | Manual assignment on proposed centers | Adopt for classified review | High for interaction, untested model performance | T15–T21, classification coverage and residual errors |
 | Score-based review order | Calibrated priority hints | Ordinary whole-ROI review | Investigate | Low | Independent calibration and reader-bias study |
-| Saving and export | Immutable starts, ordered edits, explicit completion | Manual recovery after failure | Adopt | High | Implement planned pieces and exercise T05–09, T12 |
+| Saving and export | Immutable starts, ordered edits, explicit completion | Manual recovery after failure | Adopt | High | Exercise T05–09, T12 and classified replay T17–T20 |
 | Learned deployment | FP32 ONNX Runtime CPU trial | OpenVINO on suitable hardware | Conditional | Moderate | Windows parity, resources, notices and offline smoke test |
 | INT8 optimization | Only after a measured bottleneck | Retain FP32 | Defer | Moderate | Hardware-specific timing and threshold stability |
 | Evaluation | Independent grouped image and workflow study | Grouped exploratory study pending new files | Adopt | High | Q12 criteria and sufficient independent groups |
@@ -1043,10 +1051,11 @@ The strongest commitments concern reproducible, editable results. Moderate confi
 
 - **A** — [State of the Art in Automated Microbial Colony Counting Using Computer Vision][A]. Supplied Report A, sections 1–9.
 - **B** — [State of the Art in Automated Microbial Colony Counting][B]. Supplied Report B, including its research appendix.
+- **Later design inputs** — [Lab decisions](design/assisted_colony_review.md), [model reuse question](research/deep_research_prompt_model_reuse.md) and [reuse brief](research/deep-research_agent-3.md).
 - **Project scope and status** — [README][P0], [requirements][P1], [workflow][P4], [open questions and decision log][P5], [roadmap][P7].
 - **Project contracts and verification** — [data model][P2], [architecture][P3], [test plan][P6], [development][P8], [Windows release][P9].
 - **Implementation inspected** — [Python project manifest][P10], [API schemas][P11], [initial migration][P12], [image decoder][P13], [geometry][P14], [inspector][INS], [completion actions][FIN], [fixture generator][P15], [shared fixtures][FX].
-- **Local evidence** — Untracked `datasets/dataset_agar/README.md`, `AGAR_id_list.md`, the COCO file identified in Section 7.3, selected JPEG/JSON pairs identified in Sections 2 and 7, the local copy of [AGAR 2021][G0], and `datasets/dataset_haemolysis/README.md`. These files are local to the reviewed workspace and may be absent in a clean checkout.
+- **Local evidence** — Untracked `datasets/ds_agar/README.md`, `AGAR_id_list.md`, the COCO file identified in Section 7.3, selected JPEG/JSON pairs identified in Sections 2 and 7, the local copy of [AGAR 2021][G0], and `datasets/ds_haemolysis/README.md`. These files are local to the reviewed workspace and may be absent in a clean checkout.
 
 ### 14.2. Scientific publications
 

@@ -8,6 +8,8 @@ Shared instructions for every coding agent working in this repository. Codex and
 
 The first milestone covers manual review and *simulated* results from fixed fixtures. Building or validating a real detector is out of scope for it.
 
+The [lab brief](docs/design/assisted_colony_review.md) governs future classified review. It calls for a researcher-confirmed ellipse and numbered, editable centers. The [technical proposal](docs/design/colony_counting_pipeline.md) and [developer pipeline](docs/design/computer_vision_pipeline.md) describe experiments. Real processing remains subject to Q12.
+
 ## Which document governs what
 
 - `docs/requirements.md`: scope and acceptance (FR-xx, NFR-xx)
@@ -15,7 +17,7 @@ The first milestone covers manual review and *simulated* results from fixed fixt
 - `docs/tech_stack.md`: architecture, state ownership, service operations, simulation job lifecycle
 - `docs/development.md`: source layout, toolchain, commands
 - `docs/workflow.md`: researcher-facing interactions and recovery behavior
-- `docs/test_plan.md`: acceptance cases (T01–T14), mapped to requirements
+- `docs/test_plan.md`: interface cases T01–T14 and future classified cases T15–T21, mapped to requirements
 - `docs/windows_release.md`: packaging, startup and shutdown, data locations
 - `docs/open_questions.md`: open questions (Qxx) with working assumptions, plus the decision log
 - `docs/roadmap.md`: milestones M0–M3 with exit criteria
@@ -74,7 +76,7 @@ One Python service (FastAPI, Uvicorn, Pillow, stdlib `sqlite3`) serves both the 
 - **Domain rules live outside React and Konva.** Geometry and corrections are pure TypeScript functions mirrored in Python. Both implementations must pass the same fixtures.
 - **Saves are diffs of the applied operations:** `keep` the first n, then `append`. Undo is a smaller `keep`. See `frontend/src/state/saveQueue.ts` and `Repository.save_edits`.
 - **Interface text lives in catalogs:** `frontend/src/i18n/`, English and Brazilian Portuguese, never literals in components. Stores keep problems as a code plus the English message, translated when shown. New service error codes need an entry in `ptErrors`. PNG captions, file names and API messages stay in English.
-- **Simulation will be an adapter** that receives an image reference, ROI snapshot and settings, and has no access to working edits. A future detector would use the same boundary.
+- **Simulation will be an adapter** that receives an image reference, ROI snapshot and settings, and has no access to working edits. Future marker proposals also take a frozen target list and contamination declaration. The outline proposal precedes ROI confirmation.
 
 Rules that span several layers:
 
@@ -82,11 +84,12 @@ Rules that span several layers:
 - **Identity:** plate, revision, save sequence and job ID are distinct. Never use a filename, label or digest as a plate ID.
 - **Revisions:** `reviewed` and `unreviewable` revisions are frozen. Correcting one creates a child draft; a changed ROI or replacement run creates a fresh draft. Never carry corrections across different inputs.
 - **Counts:** derived by replaying ordered operations over the starting marker set. `final_count` is `null` unless the status is `reviewed`; zero is a valid result and must never stand in for missing, failed or unreviewable.
+- **Future classified reviews** sum only the named target classes for the reviewed total. Keep contamination and Uncertain separate. Reclassification preserves ID, number and center. An uncertainty warning never blocks completion. Leave unclassified records unchanged.
 - **Simulated source is permanent:** it survives correction, reopening and export, even if every marker is replaced, and must be visible in every output.
 - **Saves:** each carries an expected sequence and a stable request ID. Check for an identical retry *before* checking the sequence; stale writes return HTTP 409 without changing state. Late job results never alter a newer review.
 - **Exports:** pinned to one saved revision and sequence, with the original's SHA-256 checked first. Fail rather than fall back to a newer draft.
 
-`docs/data_model.md` has a worked JSON/CSV example that serves as the replay and export reference (M2 exit criterion, T09). Compare marker IDs and positions, not just totals.
+`docs/data_model.md` has a worked JSON/CSV example that serves as the replay and export reference (M2 exit criterion, T09). Compare marker IDs and positions, not just totals. Use the separate [classified example](docs/data_model.md#classified-replay-example) for future label and warning tests.
 
 ## Platform constraints
 
@@ -94,9 +97,10 @@ Development is on Linux; end users run Windows 11 with any modern browser. Routi
 
 ## Local datasets
 
-`datasets/` is gitignored and very large (about 68 GB, tens of thousands of files). Avoid recursive searches or listings there, and never commit raw dataset files or archives. The `docs/` specification does not reference it.
+`datasets/` is gitignored and very large (about 68 GB, tens of thousands of files). Avoid recursive searches or listings there, and never commit raw dataset files or archives. Research notes refer to local data. The application and interface tests require none of it.
 
-- `datasets/dataset_agar/`: AGAR dataset — see `datasets/dataset_agar/README.md` for full documentation (acquisition setups, classes, JSON/COCO schemas, benchmarks) and `datasets/dataset_agar/AGAR_id_list.md` for ID ranges. Images and annotations live in `datasets/dataset_agar/data/dataset/` (`<id>.jpg`, `<id>.json`, `annotations.json`).
-- `datasets/dataset_haemolysis/`: third-party hemolysis classification code, notebooks and segment images; see its own `README.md`. It is not part of `petri`.
+- `datasets/ds_agar/` contains AGAR. See its `README.md` for acquisition setups, classes, JSON/COCO schemas and benchmarks. Check `AGAR_id_list.md` against annotation metadata. Images and annotations live in `data/dataset/` (`<id>.jpg`, `<id>.json`, `annotations.json`).
+- `datasets/ds_solymosi/` contains public phone data for research comparisons.
+- `datasets/ds_haemolysis/` contains separate third-party hemolysis classification code, notebooks and segment images. See its own `README.md`.
 - `datasets/papers/`: reference research papers (local only, not tracked in git).
 - `datasets/archives/`: the original downloads.

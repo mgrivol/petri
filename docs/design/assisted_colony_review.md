@@ -4,7 +4,7 @@
 
 The lab wants to spend less time counting colonies by hand. The primary result is a **reviewed total of target colonies, broken down by species**. Researchers also need a **separate count of contamination instances**. They must be able to locate and correct every item contributing to either result.
 
-This document records the intended workflow. The [current milestone](../requirements.md#interface-milestone) still covers manual review and simulation. The computer vision methods and their accuracy remain open.
+This document governs the intended workflow. The [current milestone](../requirements.md#interface-milestone) still covers manual review and simulation. The [technical proposal](colony_counting_pipeline.md) and [developer pipeline](computer_vision_pipeline.md) describe how to evaluate assistance. The methods and their accuracy remain open.
 
 ## Five-step workflow
 
@@ -39,7 +39,7 @@ The researcher selects a color and clicks once at the center to add a marker. Th
 | A target colony is marked as contamination | Reclassify the existing marker with the correct species. |
 | One target marker covers a colony and adjacent contamination | Keep the target marker on the colony and add a contamination marker at the other center. |
 
-These actions cover the initial review needs. The [colony counting proposal](colony_counting_pipeline.md) and [computer vision proposal](computer_vision_pipeline.md) also explore editable regions. The chosen interaction requires no pixel painting, contour editing, dedicated split or merge tools, or numeric overrides for a group. A backend may still use masks internally.
+These actions cover the initial review needs. The chosen interaction requires no pixel painting, contour editing, dedicated split or merge tools, or numeric overrides for a group. A backend may still use masks internally.
 
 ## How counts change
 
@@ -56,7 +56,7 @@ In this example A and B stand for two researcher-supplied names. Each row includ
 | Mark one B obscured by writing as Uncertain | 8 | 4 | 12 | 1 | 1 | 14 |
 | Complete with the warning visible | 8 | 4 | 12 | 1 | 1 | 14 |
 
-The completed review has 14 active markers, of which 12 are confirmed targets. When classified review is introduced, the [current counting rule](../data_model.md#corrections-and-totals) must distinguish these totals.
+The completed review has 14 active markers, of which 12 are confirmed targets. The [classified review contract](../data_model.md#classified-reviews) distinguishes these totals.
 
 ## Review integrity and acceptance
 
@@ -68,4 +68,4 @@ The completed review has 14 active markers, of which 12 are confirmed targets. W
 
 ## Scope and remaining decisions
 
-This resolves the category and counting portion of [Q11](../open_questions.md#separate-scope-decisions). The physical boundary to fit (Q03), reviewability policy (Q05) and evidence needed to enable real processing (Q12) remain open. Carry these decisions into the requirements, data and export contracts, workflow and acceptance tests together when scheduling classified review.
+This resolves the category and counting portion of [Q11](../open_questions.md#separate-scope-decisions). The physical boundary to fit (Q03), reviewability policy (Q05) and evidence needed to enable real processing (Q12) remain open. The [future requirements](../requirements.md#classified-review) and [acceptance cases](../test_plan.md#classified-review-cases) apply when classified review is scheduled.

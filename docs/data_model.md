@@ -2,7 +2,7 @@
 
 [petri](../README.md) / `petri/docs/data_model.md`
 
-This document defines the meaning of a review. The field names, example schema and storage layout are proposed. Keep these rules consistent across the browser, API, database and reports.
+This document defines the meaning of a review. The field names, example schema and storage layout are proposed. Keep these rules consistent across the browser, API, database and reports. The interface milestone uses unclassified markers. [Classified reviews](#classified-reviews) extend the contract without changing earlier results.
 
 ## Record identity
 
@@ -67,6 +67,8 @@ Apply ordered operations by stable ID. An addition creates a fresh ID. A move ch
 A save sends `keep` and `append`. The service keeps the first `keep` applied operations, appends the new ones, replays the result and rejects the whole save if any operation does not apply. Undo is a smaller `keep` with nothing to append. Redo appends the same operation again under its original ID. Undone operations are not stored, so redo is available only within the session that undid them.
 
 Let `S` be the starting marker IDs and `A` the active IDs after replay. Net additions are the IDs in `A` absent from `S`. Net removals are the IDs in `S` absent from `A`.
+
+For the unclassified interface milestone and its version 1 exports, every active ID contributes to the single count.
 
 ```text
 current = size(S) + net_added - net_removed = size(A)
@@ -154,5 +156,80 @@ p3,Plate 03,r4,1,unreviewable,,,,,,,
 ```
 
 Replay must yield `s1` at `(305, 300)` and `m1` at `(500, 280)`. Compare IDs and positions as well as counts. A check of the total alone would miss the replacement of `s2`.
+
+## Classified reviews
+
+This proposed extension implements the [lab's counting rule](design/assisted_colony_review.md#how-counts-change) in a future schema version. Keep the review kind (`classified` or `unclassified`) independent of the marker source (`manual`, `simulated` or, after evaluation, `automated`). An assisted outline alone leaves manual points manual. A simulated starting set keeps its source through every edit and export.
+
+### Input snapshot and identity
+
+| Record | Additional information |
+|---|---|
+| Review input | Ordered list of distinct, explicitly confirmed target names with stable target IDs, boolean `contamination_present`, original proposed ellipse or fit failure/manual route, and confirmed ROI. The number of targets named is the list length. |
+| Run | Frozen input, method and version for each processing step, settings, model and label mapping versions where used, original proposals, exclusions and discrepancy flags. A manual start has no marker run. |
+| Marker | Stable ID, visible number, canonical center and exactly one class, either a target ID from this snapshot, `contamination` or `uncertain`. Keep reserved classes distinct from user text. Preserve the original class and position separately. |
+| Correction | Operation ID, action, marker ID and the values needed to replay and validate it. An addition records the number, point and class. A removal references the active state. A move changes only position. A reclassification records old and new class and keeps the ID, number, origin and point. |
+
+Numbers are display references. Assign them once, retain gaps on removal and restore the same number on undo or redo. Never use a number, color or species name as marker identity. Validate unique IDs and numbers, finite coordinates, eligibility, target membership and operation preconditions transactionally. Reject an unknown class or stale before-value without applying any part of the save.
+
+Changing names, the declaration, the ROI or the run creates a fresh input snapshot without transferred corrections. Correcting a frozen review with unchanged inputs creates a child draft retaining its inputs, starting set, applied edits and source. The parent remains reproducible. A change to the list of previously used names cannot alter either snapshot.
+
+### Replay and completion
+
+Apply the same ordered operations and `keep`/`append` rules. Recompute after acceptance, every edit, undo, redo and reload. For the active eligible IDs after replay,
+
+```text
+by_target[t]  = number assigned to target t, including zero for every named target
+target_total  = sum(by_target.values)
+contamination = number assigned to contamination
+uncertain     = number assigned to uncertain
+all_markers   = target_total + contamination + uncertain
+              = size(S) + net_added - net_removed
+uncertain_warning = uncertain > 0
+discrepancy       = contamination_present != (contamination > 0)
+final_count       = target_total if status is reviewed, otherwise null
+```
+
+Compute the original discrepancy from eligible proposals before edits. A manual start has no proposal discrepancy. Keep the current comparison separate. Neither mismatch nor uncertainty changes any marker or blocks completion. Outside-ROI exclusions retain their separate acknowledgment rule. A reviewed contamination-only plate has `final_count = 0`. An empty candidate, failure or cancellation never finalizes a count. Keep every final field unavailable for unstarted, draft and unreviewable states, even when provisional markers exist.
+
+### Classified exports
+
+Use a versioned extension (proposed v2). Pin the same revision, sequence and verified image as [above](#export-rules). Derive all outputs from replay. Never infer species, contamination or uncertainty for a v1 record. In a mixed CSV include a review kind, keep the old count for unclassified rows and leave their classification fields blank.
+
+| Output | Additional contract |
+|---|---|
+| JSON | Retain the complete input, immutable result, original and active numbered points with classes, exclusions and ordered operations. Include provisional breakdown, warning and discrepancy. For a reviewed result freeze `final_count`, `final_by_target`, `final_contamination` and `final_uncertain` together. Otherwise use JSON `null` for each final field. |
+| CSV | Keep one row per selected plate and revision. Add kind, declaration, all-marker count, provisional breakdown, warning, discrepancy and the same final fields. Encode variable-length targets as a quoted JSON array of ID, name and count records in palette order. Use blank cells for missing results. Preserve explicit zeroes. JSON supplies individual locations and history. |
+| PNG and print | Show the numbered overlay with a text and color key identifying every class, including zeroes. Show the target total, per-species counts, contamination, uncertainty and a visible warning with its count while positive. Distinguish provisional values. Keep the image caption in English and names verbatim. Bundle font coverage for names in the classified legend. Print that same image with localized headings for reviewed records only. |
+
+### Classified replay example
+
+Use the [lab example](design/assisted_colony_review.md#how-counts-change) with the v1 example's image dimensions and ellipse. Declare contamination present. Give starting markers `s1` through `s13` number `i` and center `(200 + 25 × i, 300)`. Assign 1–8 to A, 9–12 to B and 13 to contamination.
+
+| Operation | A | B | Targets | Contamination | Uncertain | All |
+|---|---:|---:|---:|---:|---:|---:|
+| Accept proposals | 8 | 4 | 12 | 1 | 0 | 13 |
+| Reclassify `s1` from A to B | 7 | 5 | 12 | 1 | 0 | 13 |
+| Add `m1`, number 14, at `(550, 300)` as contamination | 7 | 5 | 12 | 2 | 0 | 14 |
+| Reclassify `s13` from contamination to A | 8 | 5 | 13 | 1 | 0 | 14 |
+| Reclassify `s9` from B to Uncertain | 8 | 4 | 12 | 1 | 1 | 14 |
+
+After explicit completion, the corresponding JSON summary and selected CSV columns are
+
+```json
+{
+  "kind": "classified", "status": "reviewed", "all_markers": 14,
+  "final_count": 12, "final_contamination": 1, "final_uncertain": 1,
+  "uncertain_warning": true,
+  "final_by_target": [{"id":"t1","name":"A","count":8},{"id":"t2","name":"B","count":4}]
+}
+```
+
+```csv
+kind,status,all_markers,final_count,final_contamination,final_uncertain,uncertain_warning,final_by_target
+classified,reviewed,14,12,1,1,true,"[{""id"":""t1"",""name"":""A"",""count"":8},{""id"":""t2"",""name"":""B"",""count"":4}]"
+```
+
+In a child draft, restoring `s9` to B keeps number 9 at `(425, 300)`, clears the warning and gives 13 provisional targets. Undo returns to 12 and restores the warning. The child's final fields remain absent until completion. The parent still reports 12.
 
 [Service operations](tech_stack.md#service-operations) · [Acceptance checks](test_plan.md)

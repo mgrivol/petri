@@ -34,6 +34,10 @@ Keep workspaces, real photographs, exports, logs, virtual environments and build
 
 Planned siblings in `backend/src/petri/` are `simulation/` and `launcher.py`.
 
+### Computer vision research
+
+The [technical proposal](design/colony_counting_pipeline.md) and [developer pipeline](design/computer_vision_pipeline.md) describe future comparisons on existing photographs. The application setup below needs no detector, weights, GPU or datasets. Keep research dependencies and study data separate from the application environment. Record experiment versions, grouped partitions and per-image outcomes locally. Use shared synthetic examples for [classified replay](data_model.md#classified-replay-example) and coordinate checks. Keep real images and reference labels out of Git.
+
 ## Toolchain
 
 - [uv](https://docs.astral.sh/uv/) installs the Python version in `.python-version`.

@@ -11,7 +11,7 @@
 | Delivery | Local web application opened in the user's default modern browser (Edge, Chrome, or Firefox). Works locally offline once built or unpacked. |
 | Input | Smartphone photographs transferred to the workstation. The physical dishes are circular. |
 | Workload | About five plates per sitting. This guides usability testing and imposes no file limit. |
-| Outcome | A reviewed count for each plate. Additional measurements remain open. |
+| Outcome | A reviewed marker count in the interface milestone. The lab's [classified review](design/assisted_colony_review.md) calls for a target total by species, separate contamination and an explicit uncertain count. |
 | Governance | Preserve the basis of each result. The laboratory has no current requirement for regulatory signatures or formal audit trails. |
 
 ## Interface milestone
@@ -73,6 +73,23 @@ The following requirements define acceptance for the first milestone. The workin
 | NFR-06 | Keep pan, zoom and marker editing responsive on typical desktop hardware; measure load time, edit latency and memory informally if slowdowns appear. |
 | NFR-07 | Retain image identity, software version, ROI, source, timestamps, original markers and corrections. Include processing version and parameters when applicable. Reproduce each report from a saved state. |
 
+## Classified review
+
+These requirements describe future behavior agreed in the [lab brief](design/assisted_colony_review.md). They extend FR-01–18 and NFR-01–07 for classified reviews only. They add no detector, automatic outline or required field to the interface milestone. A manual classified review uses the same palette and completion rules as an assisted one.
+
+| ID | Required behavior |
+|---|---|
+| FR-19 | Before analysis, confirm distinct target species names by entry or explicit selection. Derive the species count from those names. Record contamination present separately as yes or no. Preserve both inputs per analysis. A suggested name has no effect until selected. |
+| FR-20 | Propose a dish ellipse, allow acceptance, adjustment or manual drawing after a failed fit, and preserve both proposal and confirmed ROI. Require a valid confirmed ROI before proposing markers. |
+| FR-21 | Return individual centers with one proposed class each. Show a numbered overlay and palette with text and live counts for each named target, one **Contamination** class and **Uncertain**. For classified markers, use color and a text key for class and shape for origin. Flag discrepancies with the declaration without changing suggestions. |
+| FR-22 | Inspect the whole ROI. Select a class and click once to add. Move, remove or reclassify by ID. Preserve number and position on reclassification. Support undo and redo for all four edits. No contour editing, group weights or dedicated split and merge actions are needed. |
+| FR-23 | Count each eligible active center once. Sum named species for the target total. Report contamination and uncertainty separately. Recompute on every change and show a nonblocking warning with the uncertain count while positive. Require explicit completion even for zero targets. |
+| FR-24 | Bind proposals to saved inputs, settings and versions. Preserve original centers and labels. Changing the ROI, plate declarations or run starts a separate review. Protect older revisions from late results. Offer manual entry after a failure or cancellation. |
+| FR-25 | Reproduce numbered markers and labels on reopen, in PNG and print, and through JSON replay. Keep source, category counts, target total and warning consistent across [classified exports](data_model.md#classified-exports), including the CSV summary. Preserve original inputs and ordered corrections. Keep older unclassified reviews interpretable. |
+| NFR-08 | Before enabling real assistance, compare manual and assisted review against independent local references under [Q12](open_questions.md#separate-scope-decisions). Require agreed reviewed accuracy, coverage, time savings and offline recovery. Include failed attempts and fallback. |
+
+See [T15–T21](test_plan.md#classified-review-cases) and the [proposed evaluation](design/computer_vision_pipeline.md#evaluation-and-release-decision). Measurements, error limits and the particular algorithms remain subject to evidence.
+
 ## Priorities after the baseline
 
 | Priority | Scope and condition |
@@ -80,7 +97,7 @@ The following requirements define acceptance for the first milestone. The workin
 | Should | Add HEIC/HEIF if routine transfers require it. Promote this to a pilot prerequisite if researchers would otherwise need repeated manual conversion. |
 | Should | Evaluate a polygon tool if ellipses routinely fail. Consider previous/next shortcuts, an inspection grid and remembered display preferences after observing users. |
 | Could | Bulk selection, confidence highlighting, additional image formats and unattended PDF generation require a demonstrated use case. |
-| Deferred | Density, concentration, count cutoffs, sector estimates, categories, calibrated measurements and multiple dishes per photograph require separate requirements. |
+| Deferred | Density, concentration, count cutoffs, sector estimates, categories beyond FR-21, calibrated measurements and multiple dishes per photograph require separate requirements. |
 | Outside this milestone | Detector development and validation, high-volume queues, shared servers, user accounts, regulatory workflows and a plugin system. |
 
 See the [test plan](test_plan.md) for acceptance cases and the [review workflow](workflow.md) for user interactions.

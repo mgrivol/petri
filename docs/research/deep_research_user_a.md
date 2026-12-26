@@ -1,5 +1,7 @@
 # State of the Art in Automated Microbial Colony Counting Using Computer Vision
 
+> **Source report A** · Archived input to the methodology. The [lab brief](../design/assisted_colony_review.md) governs classified review. See the [developer pipeline](../design/computer_vision_pipeline.md) for the current experiments.
+
 **Next Action:** Download the **AGAR** dataset (`agar.neurosys.com`) sample subset and run a baseline **YOLOv8n / YOLOv11n** inference test exported to **ONNX Runtime (CPU)** alongside an **OpenCFU / scikit-image watershed** classical baseline on 20–30 representative smartphone photographs of your own Petri dishes.
 
 ---

@@ -1,135 +1,97 @@
-# Computer vision pipeline for assisted colony counting
+# Computer vision pipeline for developers
 
-[petri](../../README.md) / Design proposal
+[Technical proposal](colony_counting_pipeline.md) · [Lab workflow](assisted_colony_review.md) · [Review contract](../data_model.md#classified-reviews)
 
-**Recommendation.** Give the researcher two editable results in sequence. First, fit an ellipse to the dish. Once the researcher confirms it, propose a separate region for each visible colony and derive the provisional count from those regions. Evaluate the two stages independently so that a poor outline cannot hide a good segmentation method, or vice versa.
+**Scope** · Proposed experiments and service boundary for classified review after the [interface pilot](../roadmap.md). The methods below are hypotheses. Use a separate research environment for evaluation. Enabling real processing in routine use depends on [Q12](../open_questions.md#separate-scope-decisions).
 
-Start with robust ellipse fitting and classical image segmentation. Compare the latter with a detector that proposes bounding boxes followed by a model that estimates each object's outline. Choose the simplest approach that meets agreed accuracy criteria and reduces the time to a verified count.
+## Inputs and outputs
 
-This proposal explores a future workflow. The [current requirements](../requirements.md) cover manual marker review and simulation. Automatic fitting, colony segmentation and region editing remain experimental. The [research synthesis](../computer_vision_research_synthesis.md) reviews the supporting evidence and alternatives.
+Use two read-only operations. The service resolves opaque image IDs, verifies the original digest and supplies full-resolution pixels after EXIF orientation exactly once. The browser owns the view. Neither processor sees working edits, zoom, filters or filesystem paths from the browser.
 
-## Researcher workflow
-
-| Step | Researcher | Backend |
+| Operation | Frozen input | Candidate output |
 |---|---|---|
-| 1. Load | Open a photograph of one dish. | Preserve the original and apply EXIF orientation once. |
-| 2. Locate | Inspect the suggested outline. | Estimate the dish boundary and return an editable ellipse. |
-| 3. Confirm | Accept, adjust or draw the region of interest (ROI). | Save the confirmed ellipse in full-resolution image coordinates. |
-| 4. Segment | Inspect the overlay and provisional count against the photograph. | Identify individual colonies within the confirmed ROI and return their regions and centers. |
-| 5. Review | Correct the instances and explicitly complete the review, or mark the image unreviewable. | Preserve the original suggestions and edits. Record a final count only for a completed review. |
+| Locate dish | Plate and image identity, canonical dimensions, request ID and fit settings | Proposed ellipse, fit diagnostics and method version, or a reason no reliable fit was found |
+| Propose markers | Same image identity, saved input revision and sequence, confirmed ROI, ordered target IDs and names, contamination declaration, settings and job ID | Immutable run with individual centers, proposed classes, exclusions, warnings and provenance |
 
-```mermaid
-flowchart TD
-    A[Load photograph] --> B[Fit ellipse]
-    B --> C{Usable fit?}
-    C -->|Yes| D[Accept or adjust ellipse]
-    C -->|No| E[Draw ellipse manually]
-    D --> F[Confirm ROI]
-    E --> F
-    F --> G[Propose colony instances and count]
-    G -->|Success| H[Inspect and correct instances]
-    G -->|Processing failure| I[Count manually]
-    H --> J{Can the researcher verify the count?}
-    I --> J
-    J -->|Yes| K[Complete review and save final count]
-    J -->|No| L[Record unreviewable status without a count]
+The service records the proposed outline separately from the confirmed ellipse. Acceptance of a marker run opens a new draft. Only the researcher can complete it. [Job lifecycle](../tech_stack.md#classified-review-boundary) and [replay rules](../data_model.md#classified-reviews) also apply to an empty successful result.
+
+## 1. Locate and confirm the dish
+
+1. Reduce an oriented working copy with a recorded uniform scale. Extract edge contours. Fit a circle as the frontal control. Fit ellipse candidates with random sample consensus (RANSAC) to limit the effect of writing, holders and broken edges.
+2. Rank by angular coverage of inliers and robust perpendicular residual relative to dish size. Inspect competing concentric rings. A low residual on one short arc is insufficient. Develop rejection limits on independent manual outlines in the development set.
+3. Restore the center and semi-axes to canonical pixels and convert the angle to the shared clockwise convention. Validate containment with the [ROI rule](../data_model.md#region-of-interest). With weak coverage, competing fits or an invalid ellipse, explain the failure and offer manual drawing. Never silently shrink a fit to make it valid.
+4. Wait for the researcher to accept, move, resize, rotate or draw the outline. Save confirmation before starting analysis. If no defensible ellipse fits, retain the photograph without a count.
+
+**Q03 remains open.** Have readers identify the intended ring on uncropped examples before judging fit quality. Record clipped rims and peripheral centers. The service must use the confirmed ellipse even when it differs from the fit.
+
+## 2. Propose centers inside the confirmed ROI
+
+Work on a rectangular crop enclosing the ellipse with context up to the image edges. Estimate background from the interior. Preserve peripheral evidence and the original pixels under writing or glare. A hard rim cut, a black exterior or inpainting can erase or manufacture candidate evidence.
+
+**Classical baseline.** The [exploratory samples](../computer_vision_research_synthesis.md#exploratory-observations-from-the-earlier-proposal) show both bright and dark objects. Start with the distance in Lab color space from the local median background. Compare a threshold relative to local background variation with global Otsu on the same distance map. Label connected components. Use the interior point farthest from the component boundary as the first center. Where several distinct peaks support neighbors, compare seeded watershed with leaving the component intact. Retain either the resulting centers or the original center. Flag ambiguous groups for inspection without guessing how many objects they contain. Record scales, connectivity, peak spacing and tie rules.
+
+**Learned comparison.** Use box midpoints from one detector without mask refinement. The [reuse study](../research/deep-research_agent-3.md) suggests testing the WFSR detector alone, with NOVA as a CPU fallback. Verify artifact provenance, permitted use, preprocessing and offline resource cost before relying on either. Compare a single resized crop and overlapping tiles with the same weights. Evaluate training on tiles separately if needed. Consider a point model if boxes are too costly to label. Add internal instance masks only for a measured separation problem.
+
+### Restore coordinates and remove duplicates
+
+For each view record its canonical top-left edge `(x0, y0)`, actual resize factors `(sx, sy)` and model padding `(px, py)`. Decode outputs into continuous model pixel-edge coordinates first. Convert any integer pixel indices to centers once.
+
+```text
+x = x0 + (x_model - px) / sx
+y = y0 + (y_model - py) / sy
 ```
 
-If the researcher changes the ROI after segmentation, preserve the previous review and start a fresh analysis. A failed run must leave prior work intact. Zero is a valid result only after explicit review.
+For example, a view at `(400, 200)` scaled by 0.5 with padding `(8, 16)` maps `(108, 66)` to `(600, 300)`. Restore floating-point centers before clipping boxes or testing membership. The first canonical pixel center is `(0.5, 0.5)`.
 
-## 1. Fit the dish ellipse
+- Discard padding artifacts. Retain raw outside-ROI suggestions as exclusions and require their acknowledgment per the review contract. Include boundary centers. An exterior point must never suppress an eligible point.
+- Reconcile duplicate observations of the same object across overlapping views before classification. Start with one-to-one pairing in shared areas using box overlap and center distance. Prefer the observation with more image context, then score and stable view order. Prevent chains from merging separate neighbors. Keep view IDs and suppression reasons.
+- Record any artifact rejection and its reason before assigning stable IDs to retained centers. Treat ambiguous evidence such as writing over a possible object as a reason to inspect it. Test shifted seams, close pairs, rotated ellipses, border points and dense fixtures exceeding detector and evaluator limits. Record truncation at each stage.
 
-First agree on which boundary defines the counting area. The outer plastic rim, inner dish edge and visible surface can produce different ellipses. A small difference can exclude real colonies near the edge. [Q03](../open_questions.md#before-the-first-windows-trial) records examples of peripheral colonies and a clipped rim in AGAR.
+## 3. Propose a class for each center
 
-For the first proof of concept, extract candidate edge contours on a reduced-resolution image. Fit ellipses and use random sample consensus (RANSAC) to reduce the influence of unrelated edges. Rank candidates by fit error and how much of the perimeter has supporting evidence. Map the selected ellipse back to the original image for review.
+Separate evidence for **where** a point belongs from evidence for **what** it represents. Every retained center gets exactly one proposed class. This is assignment within the researcher's palette. The system never identifies a new species from a free-text name.
 
-| Approach | What to test | Main failure to inspect |
-|---|---|---|
-| Circular Hough transform | Simple baseline for nearly frontal views | Competing rings or an oblique view |
-| Direct ellipse fit to contours | Whether clean contours suffice | Broken edges or a visible holder |
-| Robust ellipse fit with RANSAC | Whether rejecting outliers improves the proposal | A short arc that supports several plausible ellipses |
-| Learned dish segmentation followed by ellipse fitting | Whether a learned boundary reduces repeated manual adjustments | Limited coverage of cameras and backgrounds in the training labels |
-
-Keep a margin around the ellipse when processing the image. Avoid erasing a fixed rim band or clipping a region before estimating its center. Apply the [existing membership rule](../data_model.md#region-of-interest) to the center in original-image coordinates, including points on the boundary. If no valid ellipse covers the intended area, record an outline failure and leave the count absent.
-
-## 2. Segment individual colonies
-
-Three touching colonies can form one connected foreground region. **Instance segmentation** aims to give each colony its own identity and editable outline. A binary foreground mask alone leaves the separation problem unsolved. A direct count estimate gives the reviewer no individual objects to correct.
-
-### Classical baseline
-
-| Stage | First comparison | What to inspect |
-|---|---|---|
-| Image representation | Compare a fixed lightness channel with and without background correction. | Loss of faint or broad objects under uneven lighting |
-| Writing and reflections | Flag suspected artifacts for review. Evaluate top-hat filtering as a way to highlight small bright or dark structures. | False detections on writing and real colonies overlapping marks |
-| Foreground extraction | Compare global Otsu thresholding with local adaptive thresholding on the same ROI. | Missed objects, fragmented regions and shadows classified as foreground |
-| Separation | Label connected components. Compare leaving them intact with applying marker-controlled watershed to likely groups. | Merged neighbors and isolated objects split into several pieces |
-| Validation | Examine shape, local contrast and surrounding context before accepting or flagging a candidate. | Valid irregular objects rejected by rigid filters |
-
-Top-hat filtering responds to size and contrast. It cannot establish that a feature is text. Keep original pixels available for review and exclude inpainted content from counting evidence. When the photograph cannot support a unique split, flag the group for inspection.
-
-### Alternative pipelines
-
-| Candidate | How it produces instances | When to test it |
-|---|---|---|
-| Multiscale blob detection | Use Laplacian or Difference of Gaussians to propose centers, then estimate each region locally. | Foreground masks fragment but centers remain distinguishable. |
-| Semantic segmentation plus separation | Use a U-Net or U²-Net foreground map, then separate connected groups. | Lighting and appearance defeat classical thresholds, and foreground labels are available. |
-| Object detection plus mask refinement | Predict boxes, then use each box to prompt a segmentation model such as [Segment Anything](https://github.com/facebookresearch/segment-anything). | First learned comparison using AGAR's box annotations. Inspect missed detections and poor contours separately. |
-| Direct instance segmentation | Predict one mask per object with a model such as Mask R-CNN. | Independent instance outlines are available and touching objects remain a major source of corrections. |
-
-A [U²-Net study](https://www.mdpi.com/2076-2607/12/1/201) evaluated separate models for the dish and colony foreground. A [Mask R-CNN study](https://arxiv.org/abs/2103.05337) paired individual predictions with interactive verification. Both provide precedents for the design. Performance on the intended smartphone photographs remains an open question.
-
-## 3. Edit instances and derive the count
-
-Give each instance a stable ID, a representative center and a mask or polygon when available. Preserve its origin and the initial prediction. Let researchers add a missing colony with a point and refine the contour only when useful. Keep point-only additions identifiable so they cannot be mistaken for measured boundaries.
-
-| Correction | Change in provisional count |
-|---|---:|
-| Add a missing instance | +1 |
-| Delete a false detection | −1 |
-| Split one instance into two | +1 |
-| Merge two instances into one | −1 |
-| Move an eligible center within the ROI or refine a contour | 0 |
-| Undo or redo | Restore the corresponding set of active instances |
-
-Count each active, eligible ID once. A split replaces the parent with its children. A merge replaces the selected instances with one new instance. Treat each operation as one undoable edit.
-
-For example, a review starts with 28 proposals. Splitting one merged pair raises the count to 29. Removing a reflection brings it back to 28. The unchanged total conceals two errors, which is why evaluation must compare locations as well as counts.
-
-## 4. Use AGAR and smartphone photographs for different questions
-
-The [local AGAR dataset](../../datasets/ds_agar/README.md) provides 18,000 photographs across four acquisition conditions. Use it to compare localization and counting methods. The [annotation audit](../computer_vision_research_synthesis.md#73-public-datasets) found that the supplied segmentation polygons follow the bounding boxes. Box centers can serve as approximate locations. Assess contour accuracy only against independently traced outlines.
-
-| Reference data | Suitable evaluation |
+| Available evidence | Proposed class |
 |---|---|
-| AGAR target boxes and counts | Compare predicted centers and counts on the same evaluated area. Exclude `Defect` and `Contamination` from target totals. |
-| AGAR empty images | Measure false detections and the fraction of empty images with any suggestion. |
-| AGAR images labeled `-1` | Examine failure handling separately. These images have no exact reference count. |
-| Independently annotated smartphone photographs | Evaluate dish fitting, transfer to routine conditions, instance boundaries and the complete review workflow. |
+| Location only, unsupported target set, conflicting evidence or obscured appearance | `uncertain` |
+| Supported model and unambiguous evidence for one explicitly mapped target | `target(target_id)` |
+| Supported evidence for a contamination instance | `contamination`, regardless of the declaration |
 
-## 5. Proof-of-concept checklist
+First establish which assignments readers can make consistently on independent photographs. If a target lacks reliable examples, keep its label available to the researcher and withhold automatic assignments for unsupported palettes. Compare two conditions on identical points.
 
-### Define the reference before tuning
+1. **Manual assignment control.** Start all points as Uncertain. Measure how many labels readers can resolve and how long that takes.
+2. **Assisted assignment.** Start with regularized multinomial logistic regression on local color and texture around each center relative to its surroundings. Use independently labeled examples, including contamination. Calibrate scores on separate development groups. Freeze the minimum score and margin over the next class before testing. Record the model's class map and the explicit mapping to this plate's target IDs.
 
-- [ ] Agree on the dish boundary, individual target definition, touching groups, partial visibility and unreviewable cases.
-- [ ] Have two researchers independently annotate a shared sample without seeing predictions. Resolve disagreements and record unresolved regions.
-- [ ] Collect reference ellipses and centers, plus individual contours on a subset covering difficult cases.
-- [ ] Keep all views, crops and tiles from one physical dish in the same partition. Reserve independent smartphone test cases before tuning.
-- [ ] Agree on acceptable reviewed errors, useful time savings and failure handling before examining final results.
+Keep a center Uncertain if the target set lacks support, the best class has no valid mapping or the score or margin fails. Never silently choose the next available name. Even one declared target needs evidence. An unknown appearance is insufficient evidence of contamination. A classifier failure is a failed run, distinct from deliberate abstention.
 
-### Compare the methods
+Compare the declaration with the presence of eligible proposed contamination markers in both directions. Show a mismatch beside the overlay without modifying any prediction. Preserve the original discrepancy and distinguish it from the live one after edits. The separate Uncertain warning follows the live count and never prevents completion.
 
-- [ ] Compare automatic ellipse proposals using intersection over union (IoU), excluded reference centers, adjustment frequency and correction time.
-- [ ] Hold the confirmed ROI fixed across segmentation methods. Start with Otsu and connected components, then change one stage at a time.
-- [ ] Compare the best classical approach with box detection plus mask refinement. Test whole-image crops against overlapping tiles if small objects disappear during resizing.
-- [ ] Match predicted and reference centers one-to-one using a tolerance informed by reader disagreement. Report precision, recall, splits, merges, mean absolute count error and signed bias.
-- [ ] Report mask IoU on independently outlined instances alongside missed and extra instances. Break results down by acquisition condition, density and proximity to the rim.
+## 4. Hand off to review
 
-### Evaluate the complete review
+Persist the image and input snapshot, method and model identifiers, artifact digest if applicable, transforms, parameters, class mapping, diagnostics and immutable result. Reject malformed or stale results. Handle cancellation, interruption and retry through the [service lifecycle](../tech_stack.md#simulation-boundary). On failure offer a fresh manual classified draft or retry. Keep earlier revisions accessible.
 
-- [ ] Compare manual and assisted reviews with the order balanced across researchers. Include outline adjustments, processing waits, corrections, retries and manual fallback in elapsed time.
-- [ ] Measure initial and reviewed errors separately. Record failed and unreviewable cases alongside successful counts.
-- [ ] Check latency, peak memory and recovery on the intended offline Windows workstation.
-- [ ] Record data partitions, reference versions, settings, model versions and per-image outcomes so the comparison can be repeated.
+Show numbered points with a color and text key. Inspect the entire ROI, including areas without suggestions. A missed neighbor needs a point, a duplicate needs removal and a wrong label needs reclassification. Preserve point identity on moves and reclassification. Support undo and redo for all four edits.
 
-Use the results to answer [Q12](../open_questions.md#separate-scope-decisions). Advance a method only when independent evaluation shows that researchers can reach a verified result with acceptable error and less effort. Retain manual review whenever the evidence is inconclusive.
+Derive counts by [replay](../data_model.md#classified-reviews). Count each eligible active ID once in its current class. Sum named species for the target total and show contamination and uncertainty separately. Only explicit completion freezes the result, including a possible target zero. An unreviewable image has no final count. Export from the saved snapshot without running inference again.
+
+## Evaluation and release decision
+
+**Reference.** Collect representative unmodified transfers and a separate challenge set. Include empty, contamination-only, mixed, dense, tilted, clipped, low-contrast and obscured examples. Two readers independently mark the intended ellipse, centers, labels and reviewability without predictions. Adjudicate disagreements, preserve unresolved areas and specify where an exact reference is unavailable. Keep every view, crop and tile of one physical dish together. Separate development, calibration and untouched test groups before tuning. Check repeated sessions, devices and prior training exposure.
+
+**Evidence limits.** [AGAR and public phone boxes](../computer_vision_research_synthesis.md#73-public-datasets) can test localization and transfer. Box centers are proxies. Public categories cannot establish the lab's assignments. Keep defects separate, check orientation against labels and exclude missing counts such as AGAR `-1` from numerical scoring. Neither fixtures nor corrections to the candidate under test supply independent truth.
+
+| Comparison | Hold fixed | Report |
+|---|---|---|
+| Circle, ellipse and manual fit | Independent outline and reference centers | Area intersection over union, peripheral exclusions, failures, acceptance without edits and adjustment time |
+| Classical, crop and tile centers | Same confirmed ROI and independent points | Precision, recall, matched distances, duplicates, missed neighbors, empty-plate false positives and cap hits |
+| Class assignment | Same centers, then full proposed and reviewed overlays separately | Confusion by named target and contamination, abstention rate, wrong assignments among assigned points, missed and extra instances |
+| Counts | Same adjudicated support | Per-plate absolute error and signed bias for each target, their sum and contamination. Report uncertain counts, unresolved references, failures and coverage separately |
+| End-to-end review | Same tasks, palette and independent references | Time from opening to saved decision, residual errors, gross edits by type, waits, retries, abandoned runs and manual fallback |
+
+Match centers **without using class**. Set a distance tolerance from reader variation on development data. Maximize one-to-one matches within tolerance, then minimize total distance. Score labels on those pairs and report unmatched points by class. A swapped pair can preserve every total. The one-pixel transport check is separate.
+
+For matched points with known reference labels, report the fraction given a definite label and the error rate among those assignments. With no assignments, the error rate is undefined. Count abstentions explicitly. Use exact plate errors only where the reference supports them. Report the fraction of all assigned plates that reach a verified result.
+
+Counterbalance manual and assisted reviews by reader and plate, limiting repeat exposure. Keep failures in the assigned arm. Report paired differences with uncertainty by independent dish and reader, stratified by acquisition, density, rim proximity and artifacts. Time a typical five-image session offline on Windows 11, including cold load, peak memory and cancellation.
+
+Before opening the holdout, agree with the lab on reviewed error limits, acceptable unresolved and failure rates, critical subgroups, useful time saving and workstation limits. Archive the split, reference versions, settings, software versions, per-plate outcomes and recovery checks. Record the decision under Q12. With missing criteria or inconclusive evidence, retain manual review. [Acceptance cases](../test_plan.md#classified-review-cases) · [Detailed evaluation methods](../computer_vision_research_synthesis.md#10-experimental-evaluation-and-validation-plan)

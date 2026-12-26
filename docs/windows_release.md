@@ -66,3 +66,7 @@ Before sharing a Windows build, run a quick sanity check on Windows 11:
 - [ ] Confirm that replacing the app folder preserves existing workspace data.
 
 These are lightweight checks to perform when cutting a Windows build, not a formal clean-room QA gate.
+
+## Future classified review
+
+The interface bundle needs no vision model. For classified reviews, verify the numbered legend and names with the bundled fonts, the uncertainty warning in both languages and replay of old unclassified records. For an evaluated processor, check artifact provenance and package all required resources locally. Test [T19–T21](test_plan.md#classified-review-cases) offline with representative files. A missing model must leave manual review, saved reports and exports usable. Record cold load, memory, cancellation and time to a verified result on the intended workstation under [Q12](open_questions.md#separate-scope-decisions).
