@@ -5,10 +5,10 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication
 
 STYLE = """
-QMainWindow, #panel, #toolbar { background: #ffffff; }
+QMainWindow, #panel, #header, #toolbar { background: #ffffff; }
 QWidget { color: #212529; font-size: 14px; }
 QToolTip { color: #212529; background: #ffffff; border: 1px solid #ced4da; }
-#toolbar { border-bottom: 1px solid #dee2e6; }
+#header, #toolbar { border-bottom: 1px solid #dee2e6; }
 #panel { border-left: 1px solid #dee2e6; }
 
 #scrolling { border: none; background: #ffffff; }
@@ -37,6 +37,21 @@ QPushButton#primary {
 }
 QPushButton#primary:hover { background: #096558; }
 QPushButton#primary:focus { border-color: #053a33; }
+
+QPushButton#step {
+    padding: 6px 16px;
+    border: 2px solid #0b7a6b;
+    border-radius: 17px;
+    color: #0b7a6b;
+    font-weight: 600;
+}
+QPushButton#step:hover { background: #e6f4f1; }
+QPushButton#step:checked { color: #ffffff; background: #0b7a6b; }
+QPushButton#step:disabled { color: #868e96; border-color: #ced4da; }
+#link { background: #ced4da; }
+
+QPushButton#language { padding: 6px 10px; border: none; color: #5c636a; }
+QPushButton#language:checked { color: #0b7a6b; background: #e6f4f1; }
 
 QToolButton {
     padding: 6px 10px;

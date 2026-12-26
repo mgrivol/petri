@@ -22,7 +22,7 @@ uv sync --locked
 uv run --locked pre-commit install        # once per clone
 
 # Run it. PETRI_DATA_DIR=.petri-dev keeps development data separate,
-# and LANG=pt_BR.UTF-8 shows it in Portuguese.
+# and LANG=pt_BR.UTF-8 shows it in Portuguese until a language is chosen in the window.
 uv run petri
 
 # Tests. They need no screen.
@@ -58,7 +58,8 @@ Things that are easy to break:
 - **The model matches the steps before it.** After changing `plate`, `contrast`, `candidates` or `features`, train again. The tests on drawn plates may still pass with a model that no longer fits, so compare the measurements, update the table in `README.md`, and change `VERSION` in `pipeline.py`.
 - **Zero is a real result.** Do not show it for a plate that has not been counted.
 - **Original photographs are never modified.**
-- **Interface text** goes in both languages: see `gui/text.py`. New error codes also need an entry in `PORTUGUESE_ERRORS`.
+- **The step diagram** at the top of the window has only the steps where the researcher can do something. When you add such a step, add it there.
+- **Interface text** goes in both languages: see `gui/text.py`. The language can change while the window is open, so give a widget its text with `Texts.show`, or set it in a method that runs again, such as `_refresh`. New error codes also need an entry in `PORTUGUESE_ERRORS`.
 - **Database changes** go in a new numbered file in `storage/migrations/`.
 
 ## Conventions

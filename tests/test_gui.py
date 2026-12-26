@@ -226,7 +226,7 @@ def test_click_drag_and_delete(counting):
 
 def test_keys_reach_the_photograph_after_using_the_buttons(counting):
     assert counting.focusWidget() is counting.canvas
-    QTest.mouseClick(counting.outline_button, LEFT)
+    QTest.mouseClick(counting.outline_node, LEFT)
     assert counting.focusWidget() is counting.canvas
 
 
@@ -722,6 +722,118 @@ def test_a_drag_stops_at_the_edge_of_the_photograph():
     stretched = edits.resize(circle, (1, 0), 500, 0, (300, 200), 5)
     assert stretched.cx + stretched.rx == pytest.approx(300)
     assert stretched.cx - stretched.rx == pytest.approx(50)
+
+
+# Steps
+
+
+def steps(window):
+    """The current step, then those that a click can open."""
+    nodes = {"outline": window.outline_node, "count": window.count_node}
+    assert all(node.isVisible() for node in nodes.values())
+    current = [name for name, node in nodes.items() if node.isChecked()]
+    return current, [name for name, node in nodes.items() if node.isEnabled()]
+
+
+def test_the_steps_show_where_we_are_and_lead_back(window):
+    assert steps(window) == ([], [])
+    window.open_file(IMAGES / "orientation_6.jpg")
+    # A count has to be started from the panel, by hand or automatically.
+    assert steps(window) == (["outline"], ["outline"])
+    QTest.mouseClick(window.count_node, LEFT)
+    assert shown_count(window) is None
+    QTest.mouseClick(window.start_button, LEFT)
+    assert steps(window) == (["count"], ["outline", "count"])
+    window._ignore_mouse(False)
+    click(window, 60, 40)
+    before = marked(window)
+
+    # Going back and forth, or clicking the current step, changes nothing.
+    for node, name, fitting in (
+        (window.outline_node, "outline", True),
+        (window.outline_node, "outline", True),
+        (window.count_node, "count", False),
+        (window.count_node, "count", False),
+    ):
+        QTest.mouseClick(node, LEFT)
+        assert steps(window) == ([name], ["outline", "count"])
+        assert window.outline_step.isVisible() is fitting
+        assert window.count_step.isVisible() is not fitting
+        assert marked(window) == before
+
+    window.show_start()
+    assert steps(window) == ([], [])
+
+
+def test_a_new_outline_closes_the_count_step(counting):
+    QTest.mouseClick(counting.outline_node, LEFT)
+    counting._change_outline(Ellipse(60, 40, 45, 30, 0))
+    assert steps(counting) == (["outline"], ["outline"])
+
+
+# Language
+
+
+def test_changing_the_language_keeps_the_work_on_screen(qtbot, counting):
+    english, portuguese = counting.language_buttons
+    assert english.isChecked() and not portuguese.isChecked()
+    click(counting, 60, 40)
+    click(counting, 70, 40)
+    counting.canvas.zoom(3, QPointF(at(counting, 60, 40)))
+    before, place = marked(counting), at(counting, 60, 40)
+
+    QTest.mouseClick(portuguese, LEFT)
+    assert "Salvar imagem" in counting.export_button.text()
+    assert "Contar" in counting.count_node.text()
+    assert counting.language_buttons[1].isChecked()
+    assert marked(counting) == before and shown_count(counting) == "2"
+    assert steps(counting) == (["count"], ["outline", "count"])
+    QTest.qWait(50)  # The layout settles.
+    assert at(counting, 60, 40) == place
+    assert counting.focusWidget() is counting.canvas
+    QTest.keyClick(counting.canvas, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert shown_count(counting) == "1"
+    click(counting, 65, 40)
+    assert shown_count(counting) == "2"
+
+    counting.show_start()
+    assert "2 colônias" in counting.start.plates.item(0).text()
+    QTest.mouseClick(counting.language_buttons[0], LEFT)
+    assert "2 colonies" in counting.start.plates.item(0).text()
+    assert counting.start.isVisible()
+
+
+def test_the_buttons_of_qt_follow_the_language(window):
+    def cancel():
+        return QApplication.translate("QPlatformTheme", "Cancel")
+
+    assert cancel() == "Cancel"
+    QTest.mouseClick(window.language_buttons[1], LEFT)
+    assert cancel() == "Cancelar"
+    QTest.mouseClick(window.language_buttons[0], LEFT)
+    assert cancel() == "Cancel"
+
+
+def test_the_chosen_language_is_remembered(qapp, settings, monkeypatch):
+    monkeypatch.setenv("PETRI_DATA_DIR", str(settings.data_dir))
+    monkeypatch.setattr(app, "QApplication", lambda _: qapp)
+    monkeypatch.setattr(app.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(app, "system_is_portuguese", lambda: True)
+    shown = []
+
+    def run():
+        windows = [w for w in qapp.topLevelWidgets() if isinstance(w, MainWindow)]
+        window = next(w for w in windows if w.isVisible())
+        shown.append(window.start.open_button.text())
+        QTest.mouseClick(window.language_buttons[0], LEFT)
+        window.close()
+        return 0
+
+    monkeypatch.setattr(qapp, "exec", run)
+    # The language of the system, until another one is chosen.
+    for _ in range(2):
+        assert app.main() == 0
+    assert shown == ["Abrir fotografia…", "Open photograph…"]
 
 
 # Starting

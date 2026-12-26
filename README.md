@@ -6,7 +6,11 @@
 
 ## What works today
 
-A desktop application, in English or Brazilian Portuguese following the language of the system. Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
+A desktop application, in English or Brazilian Portuguese. It starts in the language of the system, and the buttons at the top right change it.
+
+Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
+
+A diagram at the top always shows the current step: fitting the outline of the dish, or counting colonies. Click a step to go back to it. The markers stay unless the outline changes.
 
 It has only been run on Linux so far. The lab uses Windows 11.
 

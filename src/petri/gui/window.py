@@ -3,9 +3,19 @@
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, QStandardPaths, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QLibraryInfo,
+    QSettings,
+    QSize,
+    QStandardPaths,
+    Qt,
+    QTimer,
+    QTranslator,
+    Signal,
+)
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -40,12 +50,18 @@ from petri.gui import outline as edits
 from petri.gui.canvas import Canvas
 from petri.gui.photographs import Library, Photograph
 from petri.gui.style import app_icon
-from petri.gui.text import Texts
+from petri.gui.text import LANGUAGES, Texts
 
 # What can go wrong with files and storage. Anything else is a bug.
 PROBLEMS = (PetriError, sqlite3.Error, OSError)
 THUMBNAIL = QSize(208, 156)
 PANEL_WIDTH = 290
+
+
+def open_memory(settings: Settings) -> QSettings:
+    """Window position, language and last photograph. Counts are never kept here."""
+    path = settings.data_dir / "desktop.ini"
+    return QSettings(str(path), QSettings.Format.IniFormat)
 
 
 class MainWindow(QMainWindow):
@@ -56,10 +72,9 @@ class MainWindow(QMainWindow):
         self.photograph: Photograph | None = None
         self._actions: list[QAction] = []
         self.fitting_outline = False
-        # Window position and last photograph. Counts are never kept here.
-        self._memory = QSettings(
-            str(settings.data_dir / "desktop.ini"), QSettings.Format.IniFormat
-        )
+        self._memory = open_memory(settings)
+        self._translator = QTranslator(self)  # the buttons in Qt's own dialogs
+        self._translate_dialogs()
 
         self.canvas = Canvas()
         self.canvas.clicked.connect(self._add_marker)
@@ -73,7 +88,13 @@ class MainWindow(QMainWindow):
         self._pages = QStackedWidget()
         self._pages.addWidget(self.start)
         self._pages.addWidget(self._build_work_page())
-        self.setCentralWidget(self._pages)
+        content = QWidget()
+        column = QVBoxLayout(content)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self._build_header())
+        column.addWidget(self._pages, 1)
+        self.setCentralWidget(content)
         self.setAcceptDrops(True)
         self.setMinimumSize(780, 520)
         self._second_click = QTimer(self, singleShot=True)
@@ -82,7 +103,44 @@ class MainWindow(QMainWindow):
         self._last_plate = self._memory.value("photograph", "")
         self.show_start()
 
-    # Building the counting page
+    # Building the window
+
+    def _build_header(self) -> QWidget:
+        """Always visible: the steps the researcher takes part in, and the language."""
+        bar = QFrame(objectName="header")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(10, 7, 10, 7)
+        row.setSpacing(0)
+
+        def step(number: int, key: str, run: Callable[[], object]) -> QPushButton:
+            node = _button("", run, "step")
+            node.setCheckable(True)
+            self.text.show(lambda text: node.setText(f"{number}   {text}"), key)
+            self.text.show(node.setToolTip, f"{key}_hint")
+            return node
+
+        self.outline_node = step(1, "step_outline", self._fit_outline)
+        self.count_node = step(2, "step_count", self._start_counting)
+        link = QFrame(objectName="link")
+        link.setFixedSize(36, 2)
+        self.language_buttons = []
+        for portuguese, name in enumerate(LANGUAGES):
+            choose = partial(self._choose_language, bool(portuguese))
+            language = _button(name, choose, "language")
+            language.setCheckable(True)
+            language.setAutoExclusive(True)
+            language.setChecked(portuguese == self.text.portuguese)
+            self.language_buttons.append(language)
+
+        for widget in (self.outline_node, link, self.count_node):
+            row.addWidget(widget)
+        row.addStretch(1)
+        for widget in self.language_buttons:
+            row.addWidget(widget)
+        for widget in (self.outline_node, self.count_node, *self.language_buttons):
+            # The keyboard stays with the photograph, so that Space pans.
+            widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        return bar
 
     def _build_work_page(self) -> QWidget:
         page = QWidget()
@@ -105,10 +163,13 @@ class MainWindow(QMainWindow):
         row.setSpacing(6)
 
         def button(
-            label: str, hint: str, run: Callable[[], object], *keys: str
+            key: str, run: Callable[[], object], *shortcuts: str, sign: str = ""
         ) -> QAction:
-            action = QAction(label, self, toolTip=hint)
-            action.setShortcuts([QKeySequence(key) for key in keys])
+            action = QAction(sign, self)
+            if not sign:
+                text.show(action.setText, key)
+            text.show(action.setToolTip, f"{key}_hint")
+            action.setShortcuts([QKeySequence(keys) for keys in shortcuts])
             action.triggered.connect(lambda: run())
             self._actions.append(action)
             tool = QToolButton()
@@ -118,26 +179,24 @@ class MainWindow(QMainWindow):
             row.addWidget(tool)
             return action
 
-        button(text("photographs"), text("photographs_hint"), self.show_start)
+        button("photographs", self.show_start)
         self.name = QLabel(objectName="name")
         self.name.setSizePolicy(
             QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
         )
         row.addWidget(self.name, 1)
-        self.undo = button(text("undo"), text("undo_hint"), self._undo, "Ctrl+Z")
-        self.redo = button(
-            text("redo"), text("redo_hint"), self._redo, "Ctrl+Y", "Ctrl+Shift+Z"
-        )
+        self.undo = button("undo", self._undo, "Ctrl+Z")
+        self.redo = button("redo", self._redo, "Ctrl+Y", "Ctrl+Shift+Z")
         row.addSpacing(14)
         canvas = self.canvas
-        button("−", text("zoom_out"), lambda: canvas.zoom(1 / 1.4), "Ctrl+-")
+        button("zoom_out", lambda: canvas.zoom(1 / 1.4), "Ctrl+-", sign="−")
         self.zoom_level = QLabel(
             objectName="zoom", alignment=Qt.AlignmentFlag.AlignCenter
         )
         self.zoom_level.setFixedWidth(52)
         row.addWidget(self.zoom_level)
-        button("+", text("zoom_in"), lambda: canvas.zoom(1.4), "Ctrl++", "Ctrl+=")
-        button(text("fit"), text("fit_hint"), canvas.fit, "Ctrl+0")
+        button("zoom_in", lambda: canvas.zoom(1.4), "Ctrl++", "Ctrl+=", sign="+")
+        button("fit", canvas.fit, "Ctrl+0")
         canvas.zoom_changed.connect(self._show_zoom)
         return bar
 
@@ -152,22 +211,22 @@ class MainWindow(QMainWindow):
         box = QVBoxLayout(self.count_box)
         box.setContentsMargins(0, 0, 0, 6)
         box.setSpacing(0)
-        box.addWidget(QLabel(text("current_count"), objectName="heading"))
+        box.addWidget(_label(text, "current_count", "heading"))
         self.count = QLabel(objectName="count")
         box.addWidget(self.count)
-        box.addWidget(_wrapped(text("autosave"), "muted"))
+        box.addWidget(_label(text, "autosave", "muted", wrap=True))
         column.addWidget(self.count_box)
 
         self.outline_step = QWidget()
         step = QVBoxLayout(self.outline_step)
         step.setContentsMargins(0, 0, 0, 0)
-        step.addWidget(QLabel(text("outline_title"), objectName="heading"))
-        step.addWidget(_scrolling(_wrapped(text("outline_help"))))
-        step.addWidget(_button(text("outline_reset"), self._reset_outline))
-        self.start_button = _button(text("count"), self._start_counting)
+        step.addWidget(_label(text, "outline_title", "heading"))
+        step.addWidget(_scrolling(_label(text, "outline_help", wrap=True)))
+        step.addWidget(_text_button(text, "outline_reset", self._reset_outline))
+        self.start_button = _button("", self._start_counting)
         step.addWidget(self.start_button)
-        self.automatic_button = _button(
-            text("count_automatically"), self._count_automatically, "primary"
+        self.automatic_button = _text_button(
+            text, "count_automatically", self._count_automatically, "primary"
         )
         step.addWidget(self.automatic_button)
         column.addWidget(self.outline_step, 1)
@@ -175,17 +234,36 @@ class MainWindow(QMainWindow):
         self.count_step = QWidget()
         step = QVBoxLayout(self.count_step)
         step.setContentsMargins(0, 0, 0, 0)
-        self.automatic_note = _wrapped(text("automatic_note"))
-        step.addWidget(_scrolling(self.automatic_note, _wrapped(text("count_help"))))
-        self.outline_button = _button(text("change_outline"), self._fit_outline)
-        step.addWidget(self.outline_button)
-        self.mask_button = _button(text("export_mask"), self.export_mask)
-        self.mask_button.setToolTip(text("mask_hint"))
+        self.automatic_note = _label(text, "automatic_note", wrap=True)
+        step.addWidget(
+            _scrolling(self.automatic_note, _label(text, "count_help", wrap=True))
+        )
+        self.mask_button = _text_button(text, "export_mask", self.export_mask)
+        text.show(self.mask_button.setToolTip, "mask_hint")
         step.addWidget(self.mask_button)
-        self.export_button = _button(text("export"), self.export, "primary")
+        self.export_button = _text_button(text, "export", self.export, "primary")
         step.addWidget(self.export_button)
         column.addWidget(self.count_step, 1)
         return panel
+
+    # Language
+
+    def _choose_language(self, portuguese: bool) -> None:
+        self._memory.setValue("language", "pt" if portuguese else "en")
+        self._memory.sync()
+        self.text.change_language(portuguese)
+        self._translate_dialogs()
+        # Some texts depend on the photographs.
+        if self.photograph:
+            self._refresh()
+        else:
+            self.show_start()
+
+    def _translate_dialogs(self) -> None:
+        QApplication.removeTranslator(self._translator)
+        folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+        if self.text.portuguese and self._translator.load("qtbase_pt_BR", folder):
+            QApplication.installTranslator(self._translator)
 
     # Opening photographs
 
@@ -194,6 +272,7 @@ class MainWindow(QMainWindow):
         self._memory.setValue("photograph", "")
         self.setWindowTitle("petri")
         self._set_actions_enabled(False)
+        self._show_steps()
         try:
             self.start.show_plates(self.library)
         except PROBLEMS as error:
@@ -285,6 +364,16 @@ class MainWindow(QMainWindow):
         self.mask_button.setVisible(photograph.automatic)
         self.undo.setEnabled(not fitting and photograph.can_undo)
         self.redo.setEnabled(not fitting and photograph.can_redo)
+        self._show_steps()
+
+    def _show_steps(self) -> None:
+        """Mark the current step, and offer the ones that can be opened."""
+        opened = self.photograph is not None
+        self.outline_node.setEnabled(opened)
+        self.outline_node.setChecked(opened and self.fitting_outline)
+        # Counting starts from the panel, by hand or automatically.
+        self.count_node.setEnabled(opened and self.photograph.counting)
+        self.count_node.setChecked(opened and not self.fitting_outline)
 
     @contextmanager
     def _saving(self) -> Iterator[None]:
@@ -477,17 +566,17 @@ class StartPage(QWidget):
         self.logo.setPixmap(app_icon().pixmap(QSize(72, 72), self.devicePixelRatioF()))
         column.addWidget(self.logo, 0, center)
         column.addWidget(QLabel("petri", objectName="title"), 0, center)
-        self.intro = QLabel(text("intro"), objectName="intro")
+        self.intro = _label(text, "intro", "intro")
         column.addWidget(self.intro, 0, center)
         column.addSpacing(8)
-        self.open_button = _button(text("open"), self.open_file.emit, "primary")
+        self.open_button = _text_button(text, "open", self.open_file.emit, "primary")
         column.addWidget(self.open_button, 0, center)
-        column.addWidget(QLabel(text("drop"), objectName="muted"), 0, center)
+        column.addWidget(_label(text, "drop", "muted"), 0, center)
 
         self.recent = QWidget()
         recent = QVBoxLayout(self.recent)
         recent.setContentsMargins(0, 8, 0, 0)
-        recent.addWidget(QLabel(text("recent"), objectName="heading"))
+        recent.addWidget(_label(text, "recent", "heading"))
         self.plates = QListWidget()
         self.plates.setViewMode(QListWidget.ViewMode.IconMode)
         self.plates.setResizeMode(QListWidget.ResizeMode.Adjust)
@@ -549,8 +638,18 @@ def _button(label: str, run: Callable[[], object], name: str = "") -> QPushButto
     return button
 
 
-def _wrapped(text: str, name: str = "") -> QLabel:
-    return QLabel(text, objectName=name, wordWrap=True)
+def _text_button(
+    text: Texts, key: str, run: Callable[[], object], name: str = ""
+) -> QPushButton:
+    button = _button("", run, name)
+    text.show(button.setText, key)
+    return button
+
+
+def _label(text: Texts, key: str, name: str = "", wrap: bool = False) -> QLabel:
+    label = QLabel(objectName=name, wordWrap=wrap)
+    text.show(label.setText, key)
+    return label
 
 
 def _scrolling(*widgets: QWidget) -> QScrollArea:

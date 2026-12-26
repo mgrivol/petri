@@ -1,12 +1,28 @@
 """Interface text: English, then Brazilian Portuguese."""
 
+from collections.abc import Callable
+
 from PySide6.QtCore import QLocale
 
 from petri.errors import PetriError
 
 OUTLINE = "O contorno não é uma elipse válida dentro da imagem."
 
+# In the order of the texts below, and each in its own language.
+LANGUAGES = ("English", "Português")
+
 TEXT = {
+    # Steps, always visible
+    "step_outline": ("Fit the dish", "Ajustar o contorno"),
+    "step_outline_hint": (
+        "Go to the outline of the dish. The markers stay unless you change it.",
+        "Ir para o contorno da placa. Os marcadores permanecem se você não o alterar.",
+    ),
+    "step_count": ("Count colonies", "Contar colônias"),
+    "step_count_hint": (
+        "Go to the markers. First fit the dish and choose how to count.",
+        "Ir para os marcadores. Primeiro ajuste o contorno e escolha como contar.",
+    ),
     # First screen
     "intro": (
         "Count colonies in photographs of Petri dishes. Everything stays on this computer.",
@@ -33,8 +49,8 @@ TEXT = {
     "undo_hint": ("Undo (Ctrl+Z)", "Desfazer (Ctrl+Z)"),
     "redo": ("Redo", "Refazer"),
     "redo_hint": ("Redo (Ctrl+Y)", "Refazer (Ctrl+Y)"),
-    "zoom_out": ("Zoom out (Ctrl+−)", "Diminuir zoom (Ctrl+−)"),
-    "zoom_in": ("Zoom in (Ctrl++)", "Aumentar zoom (Ctrl++)"),
+    "zoom_out_hint": ("Zoom out (Ctrl+−)", "Diminuir zoom (Ctrl+−)"),
+    "zoom_in_hint": ("Zoom in (Ctrl++)", "Aumentar zoom (Ctrl++)"),
     "fit": ("Fit", "Ajustar"),
     "fit_hint": (
         "Fit the photograph to the window (Ctrl+0)",
@@ -105,7 +121,6 @@ TEXT = {
         "<p><b>Role</b> para dar zoom. <b>Arraste</b> a fotografia para navegar.</p>"
         "<p>Segure <b>H</b> para ocultar os marcadores.</p>",
     ),
-    "change_outline": ("Change outline", "Alterar contorno"),
     "export": ("Save annotated image…", "Salvar imagem anotada…"),
     "export_name": ("{name} count", "{name} contagem"),
     "export_mask": ("Save colony mask…", "Salvar máscara das colônias…"),
@@ -174,6 +189,17 @@ def system_is_portuguese() -> bool:
 class Texts:
     def __init__(self, portuguese: bool) -> None:
         self.portuguese = portuguese
+        self._shown: list[tuple[Callable[[str], object], str]] = []
+
+    def show(self, put: Callable[[str], object], key: str) -> None:
+        """Give a widget its text, now and whenever the language changes."""
+        self._shown.append((put, key))
+        put(self(key))
+
+    def change_language(self, portuguese: bool) -> None:
+        self.portuguese = portuguese
+        for put, key in self._shown:
+            put(self(key))
 
     def __call__(self, key: str, **values: object) -> str:
         return TEXT[key][self.portuguese].format(**values)
