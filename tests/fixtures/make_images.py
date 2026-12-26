@@ -48,13 +48,6 @@ def main() -> None:
             exif=exif,
         )
 
-    # A larger plate for browser tests, with a landmark at (900.5, 500.5).
-    plate = Image.new("RGB", (1200, 1000), "#222")
-    draw = ImageDraw.Draw(plate)
-    draw.ellipse((150, 50, 1050, 950), fill="#d8d2b0", outline="#888", width=6)
-    draw.rectangle((895, 495, 905, 505), fill="red")
-    plate.save(TARGET / "plate.png", optimize=True)
-
 
 if __name__ == "__main__":
     main()

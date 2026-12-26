@@ -73,12 +73,7 @@
     }
    ],
    "corrections": [],
-   "counts": {
-    "start": 12,
-    "net_added": 0,
-    "net_removed": 0,
-    "current": 12
-   }
+   "count": 12
   },
   {
    "name": "12 markers, 2 operations",
@@ -172,12 +167,7 @@
      ]
     }
    ],
-   "counts": {
-    "start": 12,
-    "net_added": 0,
-    "net_removed": 2,
-    "current": 10
-   }
+   "count": 10
   },
   {
    "name": "12 markers, 5 operations",
@@ -298,12 +288,7 @@
      ]
     }
    ],
-   "counts": {
-    "start": 12,
-    "net_added": 3,
-    "net_removed": 2,
-    "current": 13
-   }
+   "count": 13
   },
   {
    "name": "12 markers, 6 operations",
@@ -437,12 +422,7 @@
      ]
     }
    ],
-   "counts": {
-    "start": 12,
-    "net_added": 3,
-    "net_removed": 2,
-    "current": 13
-   }
+   "count": 13
   },
   {
    "name": "12 markers, 7 operations",
@@ -585,12 +565,7 @@
      ]
     }
    ],
-   "counts": {
-    "start": 12,
-    "net_added": 2,
-    "net_removed": 2,
-    "current": 12
-   }
+   "count": 12
   },
   {
    "name": "move, remove and add together",
@@ -647,12 +622,6 @@
      ]
     }
    ],
-   "counts": {
-    "start": 2,
-    "net_added": 1,
-    "net_removed": 1,
-    "current": 2
-   },
    "active": [
     {
      "id": "s1",
@@ -664,7 +633,8 @@
      "x": 500,
      "y": 280
     }
-   ]
+   ],
+   "count": 2
   },
   {
    "name": "empty review",
@@ -678,13 +648,8 @@
    },
    "starting": [],
    "corrections": [],
-   "counts": {
-    "start": 0,
-    "net_added": 0,
-    "net_removed": 0,
-    "current": 0
-   },
-   "active": []
+   "active": [],
+   "count": 0
   }
  ],
  "invalid": [

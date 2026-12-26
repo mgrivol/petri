@@ -1,0 +1,145 @@
+"""Saving outlines and markers, without the window."""
+
+import sqlite3
+
+import pytest
+from conftest import IMAGES, OUTLINE, finish
+
+from petri.domain.corrections import Correction
+from petri.domain.geometry import Ellipse
+from petri.errors import PetriError
+from petri.gui.photographs import Library
+
+
+def add(number, x=60.0, y=40.0):
+    return Correction(f"e{number}", "add", f"m{number}", None, (x, y))
+
+
+def marker_ids(revision):
+    return [marker.id for marker in revision.markers]
+
+
+def refused(code):
+    return pytest.raises(PetriError, check=lambda error: error.code == code)
+
+
+def test_outline_must_be_inside_the_image(photograph):
+    with refused("roi_outside_image"):
+        photograph.set_outline(Ellipse(60, 40, 61, 38, 0))
+    assert photograph.revision is None
+
+
+def test_a_confirmed_outline_is_not_a_count(library, photograph):
+    photograph.set_outline(OUTLINE)
+    row = photograph.revision.row
+    assert (row["status"], row["source"], row["save_sequence"]) == (
+        "unstarted",
+        None,
+        1,
+    )
+    assert not photograph.counting
+    with refused("wrong_status"):
+        library.repository.save_edits(row["id"], 1, 0, [])
+
+
+def test_save_undo_and_branch(library, draft):
+    repository, revision_id = library.repository, draft.revision.row["id"]
+    assert draft.revision.row["source"] == "manual"
+    first = repository.save_edits(revision_id, 2, 0, [add(1), add(2)])
+    assert first.row["save_sequence"] == 3
+    repository.save_edits(revision_id, 3, 1, [])  # undo
+    repository.save_edits(revision_id, 4, 1, [add(2)])  # redo, same operation
+    last = repository.save_edits(revision_id, 5, 1, [add(3)])  # undo and branch
+
+    assert marker_ids(last) == ["m1", "m3"]
+    assert last.row["save_sequence"] == 6
+    assert repository.revision(revision_id) == last
+
+
+def test_rejected_saves_change_nothing(library, draft):
+    repository, revision_id = library.repository, draft.revision.row["id"]
+    before = repository.save_edits(revision_id, 2, 0, [add(1)])
+
+    with refused("stale_sequence"):
+        repository.save_edits(revision_id, 2, 0, [add(2)])
+    for keep, append in (
+        (5, []),
+        (1, [add(2), add(3, x=1, y=1)]),
+        (1, [add(1)]),
+    ):
+        with refused("invalid_edit"):
+            repository.save_edits(revision_id, 3, keep, append)
+    assert repository.revision(revision_id) == before
+
+
+def test_correcting_a_finished_count_keeps_it_unchanged(library, settings, draft):
+    draft.add(60, 40)
+    finish(settings, draft)
+    parent = draft.revision
+    with refused("wrong_status"):
+        library.repository.save_edits(
+            parent.row["id"], parent.row["save_sequence"], 1, []
+        )
+
+    draft.add(50, 40)
+    child = draft.revision
+    assert (child.row["parent_revision_id"], child.row["status"]) == (
+        parent.row["id"],
+        "draft",
+    )
+    assert child.corrections[:1] == parent.corrections and len(child.markers) == 2
+    assert library.repository.revision(parent.row["id"]) == parent
+    with refused("wrong_status"):
+        library.repository.correct_revision(child.row["id"])
+
+
+def test_an_outline_finished_before_counting_can_still_be_counted(settings, photograph):
+    photograph.set_outline(OUTLINE)
+    finish(settings, photograph, "unreviewable")
+    assert not photograph.counting
+    photograph.start_counting()
+    photograph.add(60, 40)
+    assert photograph.outline == OUTLINE and len(photograph.markers) == 1
+
+
+def test_changed_outline_starts_empty(library, draft):
+    draft.add(60, 40)
+    earlier = draft.revision
+    draft.set_outline(Ellipse(60, 40, 40, 38, 0))
+    assert (draft.revision.corrections, draft.counting) == ([], False)
+    assert library.repository.revision(earlier.row["id"]) == earlier
+
+
+def test_restart_restores_the_last_commit(settings, draft):
+    draft.add(60.123456789, 40.1)
+    restarted = Library(settings).open(draft.plate["id"])
+    assert restarted.revision == draft.revision
+    assert (restarted.markers[0].x, restarted.markers[0].y) == (60.123456789, 40.1)
+
+
+def test_photographs_of_the_web_interface_are_kept_but_not_listed(settings, library):
+    """Its projects share the database, and one of them may be the newest."""
+    ours = library.add(IMAGES / "orientation_1.jpg")
+    repository = library.repository
+    other = repository.create_project("Demo")["id"]
+    with (IMAGES / "orientation_3.jpg").open("rb") as source:
+        stored = library.images.add("web", source)
+    repository.add_plate("web", other, "web.jpg", stored)
+
+    again = Library(settings)
+    assert [plate["id"] for plate, _ in again.recent()] == [ours]
+    assert [plate["id"] for plate, _ in repository.plates(other)] == ["web"]
+
+
+def test_newer_workspace_is_refused(settings, library):
+    connection = sqlite3.connect(settings.workspace / "petri.sqlite3")
+    connection.execute("PRAGMA user_version = 999")
+    connection.close()
+    with refused("newer_workspace"):
+        Library(settings)
+
+
+def test_unknown_ids(library):
+    for find in (library.open, library.repository.revision, library.repository.plates):
+        with refused("not_found"):
+            find("nope")
