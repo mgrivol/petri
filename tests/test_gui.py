@@ -9,12 +9,13 @@ from string import Formatter
 import pytest
 from conftest import IMAGES, finish
 from PIL import Image, ImageChops
-from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QTimer, QUrl
 from PySide6.QtGui import QDropEvent, QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
 from petri.domain.geometry import Ellipse, roi_problem
+from petri.gui import app
 from petri.gui import outline as edits
 from petri.gui.photographs import Library
 from petri.gui.style import apply_style
@@ -430,6 +431,28 @@ def test_a_count_changed_elsewhere_is_reloaded(counting, monkeypatch):
     assert len(warnings) == 2 and shown_count(counting) == "4"
 
 
+def test_the_buttons_open_and_save_files(window, tmp_path, monkeypatch):
+    chosen = str(IMAGES / "orientation_6.jpg")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (chosen, ""))
+    QTest.mouseClick(window.start.open_button, LEFT)
+    QTest.mouseClick(window.start_button, LEFT)
+    window._ignore_mouse(False)
+
+    window._remember_folder(str(tmp_path / "any"))
+    suggested = []
+
+    def accept():
+        dialog = QApplication.activeModalWidget()
+        suggested.extend(Path(name) for name in dialog.selectedFiles())
+        dialog.accept()
+
+    QTimer.singleShot(100, accept)
+    QTest.mouseClick(window.export_button, LEFT)
+    assert suggested == [tmp_path / "orientation_6 count.png"]
+    with Image.open(suggested[0]) as exported:
+        assert exported.width == 120
+
+
 def test_a_failed_export_keeps_the_earlier_image(counting, tmp_path, monkeypatch):
     warnings = []
     monkeypatch.setattr(MainWindow, "warn", lambda self, *text: warnings.append(text))
@@ -560,6 +583,13 @@ def test_outline_handles(window):
     assert (turned.rx, turned.ry) == (smaller.rx, smaller.ry)
 
 
+def test_reset_to_circle(window):
+    window.open_file(IMAGES / "orientation_6.jpg")
+    window._change_outline(Ellipse(60, 40, 45, 20, 10))
+    window._reset_outline()
+    assert window.photograph.outline == Ellipse(60, 40, 30, 30, 0)
+
+
 def test_every_edit_keeps_the_outline_inside_the_photograph():
     chance = random.Random(1)
     size = (400, 300)
@@ -589,6 +619,32 @@ def test_a_drag_stops_at_the_edge_of_the_photograph():
     stretched = edits.resize(circle, (1, 0), 500, 0, (300, 200), 5)
     assert stretched.cx + stretched.rx == pytest.approx(300)
     assert stretched.cx - stretched.rx == pytest.approx(50)
+
+
+# Starting
+
+
+def test_starting_petri_twice_opens_one_window(qapp, settings, monkeypatch):
+    messages, texts = [], []
+    monkeypatch.setenv("PETRI_DATA_DIR", str(settings.data_dir))
+    monkeypatch.setattr(app, "QApplication", lambda _: qapp)
+    monkeypatch.setattr(app.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(app, "system_is_portuguese", lambda: True)
+    monkeypatch.setattr(
+        QMessageBox, "information", lambda *text: messages.append(text[-1])
+    )
+
+    def run():
+        # The event loop of the first window, during which petri is started again.
+        assert app.main() == 1
+        opened = [w for w in qapp.topLevelWidgets() if isinstance(w, MainWindow)]
+        texts.extend(w.start.open_button.text() for w in opened if w.isVisible())
+        return 0
+
+    monkeypatch.setattr(qapp, "exec", run)
+    assert app.main() == 0
+    assert messages == ["O petri já está aberto."]
+    assert texts == ["Abrir fotografia…"]
 
 
 # Text

@@ -1,7 +1,7 @@
 """The photographs on this computer and the count on each one. No Qt here.
 
 Every change is saved before it is visible, so what is on screen is what a restart
-brings back. A save takes a few milliseconds, even with a thousand markers.
+brings back. A save takes a few milliseconds, and about 25 with a thousand markers.
 """
 
 import hashlib
