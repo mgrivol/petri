@@ -8,6 +8,7 @@ import hashlib
 import os
 import sqlite3
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from PIL import Image
@@ -16,6 +17,7 @@ from petri.config import Settings
 from petri.detection import pipeline as detector
 from petri.domain.corrections import Correction, Marker
 from petri.domain.geometry import Ellipse, contains
+from petri.domain.tuning import Spot, SpotKind, Tuning
 from petri.errors import PetriError
 from petri.gui.outline import first_guess
 from petri.imaging.images import open_oriented
@@ -23,7 +25,13 @@ from petri.reporting.annotate import annotated_png
 from petri.reporting.mask import mask_png
 from petri.storage.database import Database
 from petri.storage.images import ImageStore
-from petri.storage.repository import FROZEN, Repository, Revision, new_id
+from petri.storage.repository import (
+    FROZEN,
+    Repository,
+    Revision,
+    new_id,
+    parsed_tuning,
+)
 
 # Storage needs a project for every photograph. This one is never shown. Projects made
 # in the former web interface stay in the database, but nothing lists them.
@@ -128,6 +136,41 @@ class Photograph:
         self.revision = self._repository.create_revision(self.plate["id"], outline)
         self._undone.clear()
 
+    # What the researcher knows about the plate. Only an automatic count uses it, so
+    # changing it leaves the markers alone.
+
+    @property
+    def tuning(self) -> Tuning:
+        return parsed_tuning(self.plate)
+
+    def set_tuning(self, tuning: Tuning) -> None:
+        self.plate = self._repository.save_tuning(self.plate["id"], tuning)
+
+    def add_spot(self, kind: SpotKind, x: float, y: float) -> str | None:
+        """Return the new spot's ID, or None for a point outside the outline."""
+        if not contains(self.outline, x, y):
+            return None
+        spot = Spot(new_id(), x, y, kind)
+        tuning = self.tuning
+        self.set_tuning(replace(tuning, spots=(*tuning.spots, spot)))
+        return spot.id
+
+    def move_spot(self, moved: Spot, x: float, y: float) -> bool:
+        if not contains(self.outline, x, y):
+            return False
+        tuning = self.tuning
+        spots = (
+            replace(spot, x=x, y=y) if spot.id == moved.id else spot
+            for spot in tuning.spots
+        )
+        self.set_tuning(replace(tuning, spots=tuple(spots)))
+        return True
+
+    def remove_spot(self, removed: Spot) -> None:
+        tuning = self.tuning
+        spots = (spot for spot in tuning.spots if spot.id != removed.id)
+        self.set_tuning(replace(tuning, spots=tuple(spots)))
+
     # Counting
 
     @property
@@ -153,16 +196,22 @@ class Photograph:
     def automatic(self) -> bool:
         return self.revision is not None and self.revision.automatic
 
+    @property
+    def corrected(self) -> bool:
+        """Whether counting again would lose something that a person did."""
+        return bool(self.markers) and (not self.automatic or self.can_undo)
+
     def count_automatically(self) -> None:
         """Find the colonies inside the outline. This starts a new count."""
         self._require_latest()
-        outline = self.outline
-        colonies = detector.find_colonies(self.oriented().pixels, outline)
+        outline, tuning = self.outline, self.tuning
+        colonies = detector.find_colonies(self.oriented().pixels, outline, tuning)
         self.revision = self._repository.create_automatic(
             self.plate["id"],
             outline,
             detector.VERSION,
             {Marker(new_id(), colony.x, colony.y): colony.edge for colony in colonies},
+            tuning,
         )
         self._undone.clear()
 

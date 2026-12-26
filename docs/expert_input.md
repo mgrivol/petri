@@ -19,28 +19,28 @@ Each place keeps its number, so that it can be referred to. A new one takes the 
 | 1 | Photograph quality | Whether glare, blur or a lid spoils it | Take it again instead of correcting a bad count | No |
 | 2 | Countable plate | Whether the plate is overgrown | No number where a number means nothing | No |
 | 3 | Experiment | Species, medium, incubation, expected look and rough number of colonies | Suitable sizes and colors, and a warning for a surprising total | No |
-| 4 | Batch | Which photographs share the same setup | Give the same answers once, not for each photograph | No |
+| 4 | Batch | Which photographs share the same setup | Give the same answers once, not for each photograph. This includes 6, 9 and 10 | No: each photograph starts from the defaults |
 
 ## Dish and plate (`dish`, `plate`)
 
 | # | Place | What the researcher knows | What it would improve | Today |
 | --- | --- | --- | --- | --- |
 | 5 | Dish outline | Where the dish is | Every later step depends on it | Yes: drag the outline, or have it fitted automatically again |
-| 6 | Usable agar | Where the rim ends and the agar begins | Colonies near the edge. The app leaves out a fixed margin (`INSIDE`) | No |
+| 6 | Usable agar | Where the rim ends and the agar begins | Colonies near the edge. Unless told otherwise, the app leaves out the outer 3% of the radius | Yes: a slider moves the edge, the same all around |
 | 7 | Areas to ignore | Pen marks, labels, bubbles, cracks, glare | Fewer false colonies | No |
 
 ## Contrast (`contrast`)
 
 | # | Place | What the researcher knows | What it would improve | Today |
 | --- | --- | --- | --- | --- |
-| 8 | Agar color | Several spots of bare agar, as the light varies | The estimate of the agar where colonies cover most of an area | No |
-| 9 | Colony color | The color of the colonies, and whether halos or stained agar belong to them | Now any difference from the agar counts alike, lighter or darker | No |
+| 8 | Agar color | Several spots of bare agar, as the light varies | The estimate of the agar where colonies cover most of an area | Yes: click spots of bare agar. Each one corrects the estimate around it, about a tenth of the dish in each direction |
+| 9 | Colony color | The color of the colonies, and whether halos or stained agar belong to them | Without it, any difference from the agar counts alike, lighter or darker | Yes: click colonies of each color, and other colors are ignored. A color that is only stronger or weaker is not told apart, and a halo of the same color still belongs to the colony |
 
 ## Candidates (`candidates`)
 
 | # | Place | What the researcher knows | What it would improve | Today |
 | --- | --- | --- | --- | --- |
-| 10 | Colony size | The smallest and largest plausible colony | Limits that are now fixed (`SMALLEST_AREA`, `LARGEST_AREA`) | No |
+| 10 | Colony size | The smallest and largest plausible colony | False colonies, and clumps counted as one | Partly: two sliders narrow the limits. They cannot go beyond those the model was trained with (`SMALLEST_AREA`, `LARGEST_AREA`) |
 | 11 | Missed colony | Where a faint colony is | Grow a region from a click. No later step can recover a colony that was not proposed | Partly: a marker can be added, but it has no edge |
 | 12 | Touching colonies | Whether a clump is one colony or several, and where to cut it | Wrong cuts and merges | Partly: only by adding and removing markers |
 

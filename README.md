@@ -10,13 +10,15 @@ A desktop application, in English or Brazilian Portuguese. It starts in the lang
 
 Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
 
-A diagram at the top always shows the current step: fitting the outline of the dish, or counting colonies. Click a step to go back to it. The markers stay unless the outline changes. After adjusting the outline by hand, **Fit automatically** finds the dish again.
+Before an automatic count, the researcher can describe the plate: how much of the agar is usable, what bare agar and colonies look like, and how small and large a colony can be. All of it is optional, is saved with the photograph, and can be changed to count again.
+
+A diagram at the top always shows the current step: fitting the outline of the dish, describing the plate, or counting colonies. Click a step to go back to it. The markers stay unless the outline changes. After adjusting the outline by hand, **Fit automatically** finds the dish again.
 
 It has only been run on Linux so far. The lab uses Windows 11.
 
 ## How well it counts
 
-**An automatic count is a draft to be checked, not a result.** It was measured on 301 photographs that it was not trained on, from two public datasets. Half of the counts are off by no more than the number in the last column:
+**An automatic count is a draft to be checked, not a result.** It was measured on 301 photographs that it was not trained on, from two public datasets. Nothing was described about the plates. Half of the counts are off by no more than the number in the last column:
 
 | Photographs | Marked colonies that are real | Colonies found | Typical error |
 | --- | --- | --- | --- |

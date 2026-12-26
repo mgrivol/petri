@@ -10,6 +10,9 @@ Each step is a module that knows only what the step before it returns:
     scoring     features               -> how much each region looks like one colony
     selection   candidates, scores     -> the regions that are counted
 
+What the researcher knows about the plate (domain/tuning.py) enters at `plate`, `contrast`
+and `scoring`. With nothing set, each step works as the model was trained.
+
 `pipeline` is the only module that puts them together, and the only one the rest of
 petri uses. To replace a step, change its line there. After changing `plate`,
 `contrast`, `candidates` or `features`, train again: see tools/train_detector.py.

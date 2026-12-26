@@ -10,11 +10,10 @@ import cv2
 import numpy as np
 
 from petri.domain.geometry import Ellipse
+from petri.domain.tuning import Tuning
 
 RADIUS = 512
 SIZE = 2 * RADIUS
-# The outline follows the outer rim. This leaves out the rim, where nothing grows.
-INSIDE = 0.97
 SMOOTHING = 0.8
 
 
@@ -29,8 +28,14 @@ class Plate:
         """Turn (x, y) rows into the photograph's own coordinates."""
         return points @ self._matrix.T + self._offset
 
+    def from_photograph(self, points: np.ndarray) -> np.ndarray:
+        return (points - self._offset) @ np.linalg.inv(self._matrix).T
 
-def flatten(photograph: np.ndarray, outline: Ellipse) -> Plate:
+
+def flatten(
+    photograph: np.ndarray, outline: Ellipse, usable: float = Tuning.usable
+) -> Plate:
+    """`usable` is the share of the radius that is inside, to leave out the rim."""
     angle = math.radians(outline.angle_deg)
     turn = np.array(
         [[math.cos(angle), -math.sin(angle)], [math.sin(angle), math.cos(angle)]]
@@ -55,7 +60,7 @@ def flatten(photograph: np.ndarray, outline: Ellipse) -> Plate:
     covered = warp(np.ones((height, width), np.uint8), cv2.INTER_NEAREST) > 0
     lab = cv2.cvtColor(pixels, cv2.COLOR_RGB2Lab)
     lab = cv2.GaussianBlur(lab, (0, 0), SMOOTHING)
-    return Plate(lab, covered & (distance_from_center() < INSIDE), matrix, offset)
+    return Plate(lab, covered & (distance_from_center() < usable), matrix, offset)
 
 
 def distance_from_center() -> np.ndarray:

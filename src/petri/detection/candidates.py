@@ -15,11 +15,12 @@ from skimage.segmentation import watershed
 
 from petri.detection.contrast import Contrast
 from petri.detection.plate import RADIUS, SIZE
+from petri.domain.tuning import Tuning
 
 THRESHOLDS = (2.5, 4, 6, 9, 13, 19, 28, 42)
 CUT_THRESHOLDS = (4, 6, 9, 13, 19)
 SMALLEST_AREA = 12
-LARGEST_AREA = np.pi * (0.17 * RADIUS) ** 2
+LARGEST_AREA = np.pi * (Tuning.largest * RADIUS) ** 2
 LARGEST_HOLE = 0.25 * np.pi * (0.1 * RADIUS) ** 2
 ROUND = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
 # Two centers of a region are at least about this far apart, and this deep inside it.

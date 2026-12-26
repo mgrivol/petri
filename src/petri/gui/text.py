@@ -18,6 +18,11 @@ TEXT = {
         "Go to the outline of the dish. The markers stay unless you change it.",
         "Ir para o contorno da placa. Os marcadores permanecem se você não o alterar.",
     ),
+    "step_plate": ("Describe the plate", "Descrever a placa"),
+    "step_plate_hint": (
+        "Optional: help the automatic count with what you know about this plate.",
+        "Opcional: ajude a contagem automática com o que você sabe sobre esta placa.",
+    ),
     "step_count": ("Count colonies", "Contar colônias"),
     "step_count_hint": (
         "Go to the markers. First fit the dish and choose how to count.",
@@ -74,6 +79,42 @@ TEXT = {
         "The dish was not found. Fit the outline by hand.",
         "A placa não foi encontrada. Ajuste o contorno manualmente.",
     ),
+    # Describing the plate
+    "plate_title": ("Describe the plate", "Descreva a placa"),
+    "plate_help": (
+        "Optional. Used the next time you count automatically.",
+        "Opcional. Usado na próxima vez que você contar automaticamente.",
+    ),
+    "usable": ("Usable agar", "Ágar útil"),
+    "usable_help": (
+        "Only what is inside the dashed line is counted automatically.",
+        "Só o que está dentro da linha tracejada é contado automaticamente.",
+    ),
+    "colors": ("Colors", "Cores"),
+    "spot_agar": ("Bare agar", "Ágar livre"),
+    "spot_colony": ("Colonies", "Colônias"),
+    "spot_agar_help": (
+        "Click a few spots of bare agar on the photograph, above all between crowded "
+        "colonies. Right-click a spot to remove it.",
+        "Clique em alguns pontos de ágar livre na fotografia, principalmente entre "
+        "colônias muito próximas. Clique com o botão direito em um ponto para removê-lo.",
+    ),
+    "spot_colony_help": (
+        "Click one or more colonies of each color. Anything of another color is then "
+        "ignored. Right-click a spot to remove it.",
+        "Clique em uma ou mais colônias de cada cor. O que tiver outra cor será "
+        "ignorado. Clique com o botão direito em um ponto para removê-lo.",
+    ),
+    "sizes": ("Colony size", "Tamanho das colônias"),
+    "smallest": ("Smallest", "Menor"),
+    "largest": ("Largest", "Maior"),
+    "sizes_help": (
+        "Point at a colony to compare it with the two white circles. The millimeters "
+        "are for a dish 90 mm wide.",
+        "Aponte para uma colônia para compará-la com os dois círculos brancos. Os "
+        "milímetros valem para uma placa de 90 mm.",
+    ),
+    "plate_reset": ("Reset", "Restaurar padrão"),
     "count_automatically": ("Count automatically", "Contar automaticamente"),
     "count": ("Count by hand", "Contar manualmente"),
     "keep_counting": ("Keep counting", "Continuar contando"),
@@ -104,9 +145,11 @@ TEXT = {
     ),
     "automatic_note": (
         "<p><b>Counted automatically. Check it.</b> Small or crowded colonies may be "
-        "missing. On an overgrown plate the number means nothing.</p>",
+        "missing. On an overgrown plate the number means nothing.</p>"
+        "<p>If many are wrong, describe the plate in step 2 and count again.</p>",
         "<p><b>Contagem automática. Confira.</b> Colônias pequenas ou muito próximas "
-        "podem faltar. Em uma placa tomada por colônias, o número não significa nada.</p>",
+        "podem faltar. Em uma placa tomada por colônias, o número não significa nada.</p>"
+        "<p>Se muitas estiverem erradas, descreva a placa no passo 2 e conte de novo.</p>",
     ),
     "count_help": (
         "<p><b>Click</b> a colony to mark it.</p>"

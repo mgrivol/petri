@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -22,6 +23,8 @@ from PySide6.QtGui import (
     QIcon,
     QImageReader,
     QKeySequence,
+    QPainter,
+    QPen,
     QPixmap,
 )
 from PySide6.QtWidgets import (
@@ -37,6 +40,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QSlider,
     QStackedWidget,
     QToolButton,
     QVBoxLayout,
@@ -45,9 +49,10 @@ from PySide6.QtWidgets import (
 
 from petri.config import Settings
 from petri.domain.geometry import Ellipse
+from petri.domain.tuning import SpotKind, Tuning
 from petri.errors import PetriError
 from petri.gui import outline as edits
-from petri.gui.canvas import Canvas
+from petri.gui.canvas import SPOTS, Canvas
 from petri.gui.photographs import Library, Photograph
 from petri.gui.style import app_icon
 from petri.gui.text import LANGUAGES, Texts
@@ -56,6 +61,17 @@ from petri.gui.text import LANGUAGES, Texts
 PROBLEMS = (PetriError, sqlite3.Error, OSError)
 THUMBNAIL = QSize(208, 156)
 PANEL_WIDTH = 290
+
+# The steps the researcher takes part in, in the order of the diagram.
+OUTLINE, PLATE, COUNT = "outline", "plate", "count"
+# A slider has whole numbers: how many make 1, the lowest and the highest.
+SLIDERS = {
+    "usable": (100, 80, 100),
+    "smallest": (1000, round(1000 * Tuning.smallest), 50),
+    "largest": (1000, round(1000 * Tuning.smallest), round(1000 * Tuning.largest)),
+}
+# The most common dish. Sizes in millimeters are only a guide.
+DISH_MM = 90
 
 
 def open_memory(settings: Settings) -> QSettings:
@@ -71,7 +87,7 @@ class MainWindow(QMainWindow):
         self.text = text
         self.photograph: Photograph | None = None
         self._actions: list[QAction] = []
-        self.fitting_outline = False
+        self.step = OUTLINE
         self._memory = open_memory(settings)
         self._translator = QTranslator(self)  # the buttons in Qt's own dialogs
         self._translate_dialogs()
@@ -120,9 +136,13 @@ class MainWindow(QMainWindow):
             return node
 
         self.outline_node = step(1, "step_outline", self._fit_outline)
-        self.count_node = step(2, "step_count", self._start_counting)
-        link = QFrame(objectName="link")
-        link.setFixedSize(36, 2)
+        self.plate_node = step(2, "step_plate", self._describe_plate)
+        self.count_node = step(3, "step_count", self._start_counting)
+        self.nodes = {
+            OUTLINE: self.outline_node,
+            PLATE: self.plate_node,
+            COUNT: self.count_node,
+        }
         self.language_buttons = []
         for portuguese, name in enumerate(LANGUAGES):
             choose = partial(self._choose_language, bool(portuguese))
@@ -132,12 +152,16 @@ class MainWindow(QMainWindow):
             language.setChecked(portuguese == self.text.portuguese)
             self.language_buttons.append(language)
 
-        for widget in (self.outline_node, link, self.count_node):
-            row.addWidget(widget)
+        for number, node in enumerate(self.nodes.values()):
+            if number:
+                link = QFrame(objectName="link")
+                link.setFixedSize(20, 2)
+                row.addWidget(link)
+            row.addWidget(node)
         row.addStretch(1)
         for widget in self.language_buttons:
             row.addWidget(widget)
-        for widget in (self.outline_node, self.count_node, *self.language_buttons):
+        for widget in (*self.nodes.values(), *self.language_buttons):
             # The keyboard stays with the photograph, so that Space pans.
             widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         return bar
@@ -225,13 +249,21 @@ class MainWindow(QMainWindow):
         self.refit_button = _text_button(text, "outline_refit", self._refit_outline)
         step.addWidget(self.refit_button)
         step.addWidget(_text_button(text, "outline_reset", self._reset_outline))
+        column.addWidget(self.outline_step, 1)
+
+        self.plate_step = self._build_plate_step()
+        column.addWidget(self.plate_step, 1)
+
+        self.start_step = QWidget()  # below both steps that come before counting
+        step = QVBoxLayout(self.start_step)
+        step.setContentsMargins(0, 0, 0, 0)
         self.start_button = _button("", self._start_counting)
         step.addWidget(self.start_button)
         self.automatic_button = _text_button(
             text, "count_automatically", self._count_automatically, "primary"
         )
         step.addWidget(self.automatic_button)
-        column.addWidget(self.outline_step, 1)
+        column.addWidget(self.start_step)
 
         self.count_step = QWidget()
         step = QVBoxLayout(self.count_step)
@@ -247,6 +279,66 @@ class MainWindow(QMainWindow):
         step.addWidget(self.export_button)
         column.addWidget(self.count_step, 1)
         return panel
+
+    def _build_plate_step(self) -> QWidget:
+        text = self.text
+        self.sliders: dict[str, Slider] = {}
+        self._slider_values: dict[str, QLabel] = {}
+
+        def slider(name: str) -> QWidget:
+            box = QWidget()
+            column = QVBoxLayout(box)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(2)
+            row = QHBoxLayout()
+            title = "subheading" if name == "usable" else ""
+            row.addWidget(_label(text, name, title), 1)
+            self._slider_values[name] = QLabel()
+            row.addWidget(self._slider_values[name])
+            column.addLayout(row)
+            self.sliders[name] = control = Slider(*SLIDERS[name][1:])
+            control.sliderMoved.connect(partial(self._preview_tuning, name))
+            control.valueChanged.connect(partial(self._change_tuning, name))
+            column.addWidget(control)
+            return box
+
+        self.spot_buttons: dict[SpotKind, QPushButton] = {}
+        kinds = QWidget()
+        row = QHBoxLayout(kinds)
+        row.setContentsMargins(0, 0, 0, 0)
+        for kind, color in SPOTS.items():
+            button = _text_button(text, f"spot_{kind}", self._refresh, "spot")
+            button.setCheckable(True)
+            button.setAutoExclusive(True)
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            button.setIcon(_dot(color))
+            self.spot_buttons[kind] = button
+            row.addWidget(button, 1)
+        self.spot_buttons["agar"].setChecked(True)
+        self.spot_help = QLabel(objectName="muted", wordWrap=True)
+
+        self.plate_reset_button = _text_button(text, "plate_reset", self._reset_tuning)
+        self.plate_reset_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        page = QWidget()
+        step = QVBoxLayout(page)
+        step.setContentsMargins(0, 0, 0, 0)
+        step.addWidget(_label(text, "plate_title", "heading"))
+        step.addWidget(
+            _scrolling(
+                _label(text, "plate_help", "muted", wrap=True),
+                slider("usable"),
+                _label(text, "usable_help", "muted", wrap=True),
+                _label(text, "colors", "subheading"),
+                kinds,
+                self.spot_help,
+                _label(text, "sizes", "subheading"),
+                slider("smallest"),
+                slider("largest"),
+                _label(text, "sizes_help", "muted", wrap=True),
+                self.plate_reset_button,
+            )
+        )
+        return page
 
     # Language
 
@@ -320,7 +412,7 @@ class MainWindow(QMainWindow):
             self.warn(self.text("open_failed"), self.text.problem(error))
             return False
         self.photograph = photograph
-        self.fitting_outline = not photograph.counting
+        self.step = COUNT if photograph.counting else OUTLINE
         self._memory.setValue("photograph", photograph.plate["id"])
         self._memory.sync()
         label = photograph.plate["label"]
@@ -349,9 +441,16 @@ class MainWindow(QMainWindow):
     def _refresh(self) -> None:
         """Show what is saved."""
         photograph = self.photograph
-        fitting = self.fitting_outline
+        tuning = photograph.tuning
+        describing = self.step == PLATE
         shapes = photograph.revision.shapes().values() if photograph.automatic else ()
-        self.canvas.show_work(photograph.outline, photograph.markers, fitting, shapes)
+        self.canvas.show_work(
+            photograph.outline,
+            tuning.spots if describing else photograph.markers,
+            self.step == OUTLINE,
+            shapes,
+            tuning if describing else None,
+        )
         # A plate that was not counted has no result, which is not the same as zero.
         self.count_box.setVisible(photograph.counting)
         self.count.setText(str(len(photograph.markers)))
@@ -360,22 +459,26 @@ class MainWindow(QMainWindow):
         )
         # Keys such as Space must reach the photograph, not the last button pressed.
         self.canvas.setFocus()
-        self.outline_step.setVisible(fitting)
-        self.count_step.setVisible(not fitting)
+        counting = self.step == COUNT
+        self.outline_step.setVisible(self.step == OUTLINE)
+        self.plate_step.setVisible(describing)
+        self.start_step.setVisible(not counting)
+        self.count_step.setVisible(counting)
+        self.spot_help.setText(self.text(f"spot_{self._spot_kind}_help"))
+        self._show_tuning(tuning)
         self.automatic_note.setVisible(photograph.automatic)
         self.mask_button.setVisible(photograph.automatic)
-        self.undo.setEnabled(not fitting and photograph.can_undo)
-        self.redo.setEnabled(not fitting and photograph.can_redo)
+        self.undo.setEnabled(counting and photograph.can_undo)
+        self.redo.setEnabled(counting and photograph.can_redo)
         self._show_steps()
 
     def _show_steps(self) -> None:
         """Mark the current step, and offer the ones that can be opened."""
         opened = self.photograph is not None
-        self.outline_node.setEnabled(opened)
-        self.outline_node.setChecked(opened and self.fitting_outline)
-        # Counting starts from the panel, by hand or automatically.
-        self.count_node.setEnabled(opened and self.photograph.counting)
-        self.count_node.setChecked(opened and not self.fitting_outline)
+        for step, node in self.nodes.items():
+            # Counting starts from the panel, by hand or automatically.
+            node.setEnabled(opened and (step != COUNT or self.photograph.counting))
+            node.setChecked(opened and step == self.step)
 
     @contextmanager
     def _saving(self) -> Iterator[None]:
@@ -385,7 +488,8 @@ class MainWindow(QMainWindow):
         except PROBLEMS as error:
             try:
                 self.photograph.reload()
-                self.fitting_outline |= not self.photograph.counting
+                if self.step == COUNT and not self.photograph.counting:
+                    self.step = OUTLINE
             except PROBLEMS:
                 pass  # The first problem is the one worth explaining.
             self._refresh()
@@ -396,19 +500,27 @@ class MainWindow(QMainWindow):
 
     def _add_marker(self, x: float, y: float) -> None:
         with self._saving():
-            marker_id = self.photograph.add(x, y)
+            if self.step == PLATE:
+                marker_id = self.photograph.add_spot(self._spot_kind, x, y)
+            else:
+                marker_id = self.photograph.add(x, y)
             self.canvas.selected = marker_id
             if marker_id is None:
                 self.canvas.notify(self.text("outside"))
 
     def _move_marker(self, marker, x: float, y: float) -> None:
         with self._saving():
-            if not self.photograph.move(marker, x, y):
+            photograph = self.photograph
+            move = photograph.move_spot if self.step == PLATE else photograph.move
+            if not move(marker, x, y):
                 self.canvas.notify(self.text("outside_returned"))
 
     def _remove_marker(self, marker) -> None:
         with self._saving():
-            self.photograph.remove(marker)
+            if self.step == PLATE:
+                self.photograph.remove_spot(marker)
+            else:
+                self.photograph.remove(marker)
 
     def _undo(self) -> None:
         with self._saving():
@@ -419,7 +531,13 @@ class MainWindow(QMainWindow):
             self.photograph.redo()
 
     def _fit_outline(self) -> None:
-        self.fitting_outline = True
+        self._go_to(OUTLINE)
+
+    def _describe_plate(self) -> None:
+        self._go_to(PLATE)
+
+    def _go_to(self, step: str) -> None:
+        self.step = step
         self._refresh()
         self._ignore_second_click()
 
@@ -456,19 +574,60 @@ class MainWindow(QMainWindow):
         photograph = self.photograph
         self._change_outline(edits.to_circle(photograph.outline, photograph.size))
 
+    @property
+    def _spot_kind(self) -> SpotKind:
+        """What a click on the photograph shows, while describing the plate."""
+        return next(k for k, button in self.spot_buttons.items() if button.isChecked())
+
+    def _tuned(self, name: str, value: int) -> Tuning:
+        """With one slider at another place. The smallest size pushes the largest one,
+        and the other way round.
+        """
+        tuning = replace(self.photograph.tuning, **{name: value / SLIDERS[name][0]})
+        if name == "smallest":
+            return replace(tuning, largest=max(tuning.smallest, tuning.largest))
+        return replace(tuning, smallest=min(tuning.smallest, tuning.largest))
+
+    def _preview_tuning(self, name: str, value: int) -> None:
+        """Follow a slider that is being dragged. It is saved when released."""
+        tuning = self._tuned(name, value)
+        self._show_tuning(tuning)
+        self.canvas.preview(tuning)
+
+    def _change_tuning(self, name: str, value: int) -> None:
+        with self._saving():
+            self.photograph.set_tuning(self._tuned(name, value))
+
+    def _reset_tuning(self) -> None:
+        with self._saving():
+            self.photograph.set_tuning(Tuning())
+
+    def _show_tuning(self, tuning: Tuning) -> None:
+        for name, slider in self.sliders.items():
+            share = getattr(tuning, name)
+            if not slider.isSliderDown():
+                slider.show_value(round(share * SLIDERS[name][0]))
+            value = f"{share:.0%}" if name == "usable" else f"{share * DISH_MM:.1f} mm"
+            if self.text.portuguese:
+                value = value.replace(".", ",")
+            self._slider_values[name].setText(value)
+        self.plate_reset_button.setEnabled(tuning != Tuning())
+
     def _start_counting(self) -> None:
         with self._saving():
             self.photograph.start_counting()
-            self.fitting_outline = False
+            self.step = COUNT
         self._ignore_second_click()
 
     def _count_automatically(self) -> None:
-        count = len(self.photograph.markers)
-        if count and not self._may_discard(count, "discard_automatic_body"):
-            return
+        # Trying other settings on a count that nobody corrected loses nothing.
+        if self.photograph.corrected:
+            count = len(self.photograph.markers)
+            if not self._may_discard(count, "discard_automatic_body"):
+                return
         with self._saving(), _waiting():
             self.photograph.count_automatically()
-            self.fitting_outline = False
+            self.step = COUNT
         self._ignore_second_click()
 
     def export(self) -> None:
@@ -565,6 +724,26 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
 
+class Slider(QSlider):
+    """Reports a new value when released, and `sliderMoved` on the way there."""
+
+    def __init__(self, lowest: int, highest: int) -> None:
+        super().__init__(Qt.Orientation.Horizontal)
+        self.setRange(lowest, highest)
+        self.setPageStep(1)  # a click beside the handle, for small adjustments
+        self.setTracking(False)
+        # The keyboard stays with the photograph.
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+    def show_value(self, value: int) -> None:
+        self.blockSignals(True)
+        self.setValue(value)
+        self.blockSignals(False)
+
+    def wheelEvent(self, event) -> None:
+        event.ignore()  # Scroll the panel instead of changing a value by accident.
+
+
 class StartPage(QWidget):
     open_file = Signal()
     open_plate = Signal(str)
@@ -646,6 +825,18 @@ def _thumbnail(library: Library, plate: sqlite3.Row) -> QIcon:
         return QIcon(blank)
     reader.setScaledSize(reader.size().scaled(size, Qt.AspectRatioMode.KeepAspectRatio))
     return QIcon(QPixmap.fromImageReader(reader))
+
+
+def _dot(color: QColor) -> QIcon:
+    pixmap = QPixmap(32, 32)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(QColor("#495057"), 2))
+    painter.setBrush(color)
+    painter.drawEllipse(5, 5, 22, 22)
+    painter.end()
+    return QIcon(pixmap)
 
 
 def _button(label: str, run: Callable[[], object], name: str = "") -> QPushButton:

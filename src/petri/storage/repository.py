@@ -16,6 +16,7 @@ from petri.domain.corrections import (
     replay,
 )
 from petri.domain.geometry import Ellipse, roi_problem
+from petri.domain.tuning import Spot, Tuning
 from petri.errors import PetriError
 from petri.storage.database import Database
 from petri.storage.images import StoredImage
@@ -59,6 +60,15 @@ def _parsed_shapes(text: str) -> dict[str, list[Point]]:
         marker_id: [(x, y) for x, y in edge]
         for marker_id, edge in json.loads(text).items()
     }
+
+
+def parsed_tuning(row: sqlite3.Row) -> Tuning:
+    """From a plate or a revision."""
+    if row["tuning"] is None:
+        return Tuning()
+    values = json.loads(row["tuning"])
+    spots = tuple(Spot(**spot) for spot in values.pop("spots"))
+    return Tuning(**values, spots=spots)
 
 
 def new_id() -> str:
@@ -114,6 +124,14 @@ class Repository:
                  info.exif_orientation, info.width, info.height, _now()),
             )  # fmt: skip
 
+    def save_tuning(self, plate_id: str, tuning: Tuning) -> sqlite3.Row:
+        with self._db.write() as db:
+            db.execute(
+                "UPDATE plates SET tuning = ? WHERE id = ?",
+                (json.dumps(asdict(tuning)), plate_id),
+            )
+            return _one(db, "plates", plate_id)
+
     # Revisions
 
     def revision(self, revision_id: str) -> Revision:
@@ -134,6 +152,7 @@ class Repository:
         roi: Ellipse,
         detector: str,
         shapes: Mapping[Marker, Sequence[Point]],
+        tuning: Tuning = Tuning(),
     ) -> Revision:
         """Save the colonies found automatically as a draft that can be corrected."""
         with self._db.write() as db:
@@ -144,6 +163,7 @@ class Repository:
                 status="draft",
                 source="manual",
                 detector=detector,
+                tuning=json.dumps(asdict(tuning)),
                 roi=json.dumps(asdict(roi)),
                 starting_markers=json.dumps([asdict(marker) for marker in shapes]),
                 shapes=json.dumps({m.id: edge for m, edge in shapes.items()}),

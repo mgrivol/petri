@@ -1,12 +1,14 @@
 """Saving outlines and markers, without the window."""
 
 import sqlite3
+from dataclasses import replace
 
 import pytest
 from conftest import IMAGES, OUTLINE, finish
 
 from petri.domain.corrections import Correction, Marker
 from petri.domain.geometry import Ellipse
+from petri.domain.tuning import Tuning
 from petri.errors import PetriError
 from petri.gui.photographs import Library
 
@@ -138,6 +140,8 @@ def test_a_data_folder_from_before_automatic_counts_opens(settings, draft):
     connection = sqlite3.connect(settings.workspace / "petri.sqlite3")
     connection.executescript("""ALTER TABLE revisions DROP COLUMN detector;
            ALTER TABLE revisions DROP COLUMN shapes;
+           ALTER TABLE revisions DROP COLUMN tuning;
+           ALTER TABLE plates DROP COLUMN tuning;
            PRAGMA user_version = 1;""")
     connection.close()
 
@@ -166,6 +170,27 @@ def test_an_automatic_count_is_saved_whole(library, settings, photograph):
     again.set_outline(Ellipse(60, 40, 40, 38, 0))
     again.start_counting()
     assert not again.automatic and again.markers == ()
+
+
+def test_what_is_known_about_a_plate_is_saved_with_it(settings, photograph):
+    assert photograph.tuning == Tuning()
+    spot = photograph.add_spot("agar", 60, 40)
+    photograph.add_spot("colony", 50, 40)
+    assert photograph.add_spot("agar", 1, 1) is None
+    photograph.move_spot(photograph.tuning.spots[0], 65, 40)
+    photograph.set_tuning(replace(photograph.tuning, usable=0.9, smallest=0.01))
+    # It belongs to the photograph, so another outline or count keeps it.
+    photograph.set_outline(OUTLINE)
+    photograph.start_counting()
+
+    again = Library(settings).open(photograph.plate["id"])
+    assert again.tuning == photograph.tuning
+    assert (again.tuning.usable, again.tuning.smallest) == (0.9, 0.01)
+    assert again.tuning.places("agar") == [(65, 40)]
+    assert again.tuning.places("colony") == [(50, 40)]
+    assert again.tuning.spots[0].id == spot
+    again.remove_spot(again.tuning.spots[0])
+    assert again.tuning.places("agar") == []
 
 
 def test_newer_workspace_is_refused(settings, library):

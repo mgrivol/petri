@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 import pytest
 from drawn_plate import COLONIES, DISH, draw_plate
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from petri.detection.candidates import Candidates, Layer, propose
 from petri.detection.contrast import measure_contrast
@@ -16,6 +16,7 @@ from petri.detection.plate import SIZE, Plate, flatten
 from petri.detection.scoring import Trees
 from petri.detection.selection import select
 from petri.domain.geometry import Ellipse, contains, roi_problem
+from petri.domain.tuning import Spot, Tuning
 from petri.reporting.mask import mask_png
 
 
@@ -158,3 +159,73 @@ def test_trees_are_the_same_after_saving():
     trees.save(saved)
     saved.seek(0)
     assert Trees.load(saved).predict(rows).tolist() == [0.375, 0.875]
+
+
+# What the researcher knows about the plate
+
+
+def spots(kind, *places):
+    return tuple(Spot(f"{kind} {x} {y}", x, y, kind) for x, y in places)
+
+
+def places(colonies):
+    return sorted((round(c.x, -1), round(c.y, -1)) for c in colonies)
+
+
+def test_only_the_usable_agar_is_counted():
+    near_the_rim = (410 + 0.88 * DISH.rx, 390, 8)
+    photograph = draw_plate([*COLONIES, near_the_rim])
+    assert len(find_colonies(photograph, DISH)) == len(COLONIES) + 1
+    found = find_colonies(photograph, DISH, Tuning(usable=0.82))
+    assert len(found) == len(COLONIES)
+
+
+def test_only_colonies_of_a_plausible_size_are_counted():
+    # The diameters of the colonies are 12, 16, 24, 28, 28 and 36 in a dish of 680.
+    found = find_colonies(draw_plate(), DISH, Tuning(smallest=20 / 680))
+    assert len(found) == 4
+    found = find_colonies(draw_plate(), DISH, Tuning(largest=20 / 680))
+    assert places(found) == [(250, 450), (520, 280)]
+
+
+def test_only_the_colors_of_the_colonies_count():
+    # Pale colonies, and green spots of about the same size.
+    photograph = draw_plate()
+    green = [(400, 200, 12), (330, 400, 9), (480, 400, 14)]
+    drawing = ImageDraw.Draw(photograph)
+    for x, y, radius in green:
+        drawing.circle((x, y), radius, (80, 130, 60))
+    assert len(find_colonies(photograph, DISH)) == len(COLONIES) + len(green)
+    pale = find_colonies(photograph, DISH, Tuning(spots=spots("colony", (300, 300))))
+    assert places(pale) == places(find_colonies(draw_plate(), DISH))
+    both = Tuning(spots=spots("colony", (300, 300), (400, 200)))
+    assert len(find_colonies(photograph, DISH, both)) == len(COLONIES) + len(green)
+
+
+def test_spots_that_say_nothing_change_nothing():
+    photograph = draw_plate()
+    # Agar taken for a colony, and spots outside an outline that was moved.
+    useless = spots("colony", (400, 400), (20, 20)) + spots("agar", (20, 20))
+    found = find_colonies(photograph, DISH, Tuning(spots=useless))
+    assert found == find_colonies(photograph, DISH)
+
+
+def test_spots_of_agar_help_where_colonies_cover_most_of_it():
+    crowd = [
+        (300 + 23 * column + 11.5 * (row % 2), 300 + 20 * row, 10)
+        for column in range(10)
+        for row in range(11)
+    ]
+    photograph = draw_plate(crowd)
+    gaps = [(x + 11.5, y + 6.5) for x, y, _ in crowd[1::4]]
+    without = find_colonies(photograph, DISH)
+    found = find_colonies(photograph, DISH, Tuning(spots=spots("agar", *gaps)))
+    assert len(without) < 0.8 * len(crowd) < 0.9 * len(crowd) < len(found)
+    assert len(found) <= len(crowd)
+
+
+def test_a_place_returns_to_the_photograph():
+    outline = Ellipse(450, 350, 400, 250, 25)
+    plate = flatten(np.zeros((700, 900, 3), np.uint8), outline)
+    points = np.array([[450, 350], [510, 205], [300, 400]], float)
+    assert plate.to_photograph(plate.from_photograph(points)) == pytest.approx(points)

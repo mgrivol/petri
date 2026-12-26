@@ -14,7 +14,8 @@ from petri.detection.plate import Plate, flatten
 from petri.detection.scoring import score
 from petri.detection.selection import select
 from petri.domain.corrections import Point
-from petri.domain.geometry import Ellipse
+from petri.domain.geometry import Ellipse, contains
+from petri.domain.tuning import SpotKind, Tuning
 
 # Saved with every automatic count. Change it whenever the same photograph could give
 # a different one.
@@ -35,12 +36,20 @@ def find_dish(photograph: Image.Image) -> Ellipse | None:
     return dish.find_dish(np.asarray(photograph))
 
 
-def find_colonies(photograph: Image.Image, outline: Ellipse) -> list[Colony]:
+def find_colonies(
+    photograph: Image.Image, outline: Ellipse, tuning: Tuning = Tuning()
+) -> list[Colony]:
     """The colonies inside the outline, in the coordinates of the photograph."""
-    plate = flatten(np.asarray(photograph), outline)
-    contrast = measure_contrast(plate)
+    plate = flatten(np.asarray(photograph), outline, tuning.usable)
+
+    def spots(kind: SpotKind) -> np.ndarray:
+        # The outline may have changed since they were placed.
+        places = [place for place in tuning.places(kind) if contains(outline, *place)]
+        return plate.from_photograph(np.array(places, float).reshape(-1, 2))
+
+    contrast = measure_contrast(plate, spots("agar"), spots("colony"))
     candidates = propose(contrast)
-    scores = score(candidates, contrast)
+    scores = score(candidates, contrast, tuning.smallest, tuning.largest)
     chosen = select(candidates.parent, candidates.is_piece, scores)
     return [_colony(candidates, index, plate) for index in chosen]
 

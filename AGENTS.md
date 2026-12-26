@@ -42,7 +42,7 @@ uv run --group train python tools/train_detector.py --test
 
 A desktop app in Python, built with PySide6, Pillow and `sqlite3`. Detection uses NumPy, OpenCV, SciPy and scikit-image.
 
-- `src/petri/`: `gui` (the app), `domain` (pure rules), `storage` (SQLite, original files), `imaging` (decoding, orientation), `detection` (the dish and the colonies), `reporting` (annotated image, mask).
+- `src/petri/`: `gui` (the app), `domain` (pure rules, and in `tuning` what the researcher tells about a plate), `storage` (SQLite, original files), `imaging` (decoding, orientation), `detection` (the dish and the colonies), `reporting` (annotated image, mask).
 - `src/petri/detection/`: one module for each step, listed in `__init__.py`. `pipeline` puts them together, and the rest of `petri` uses only that. To replace a step, change its line there.
 - `src/petri/gui/`: `app` (startup), `photographs` (opening, counting, saving; no Qt), `outline` (reshaping the outline), `canvas` (drawing and mouse), `window` (screens and dialogs), `style` (colors, icon), `text` (both languages).
 - `tests/`: `test_gui.py` drives the window with mouse and keyboard. `tests/fixtures/` has the photographs and the cases for the pure rules. `drawn_plate.py` draws a plate with known colonies.
@@ -55,7 +55,7 @@ Things that are easy to break:
 - **Coordinates** refer to the full-size photograph after EXIF rotation, from its top-left corner. See `domain/geometry.py`.
 - **Saves** happen before a change is shown, so the window never shows work that a restart would lose. Tests must use a temporary data folder.
 - **Existing data folders must keep opening.** A former web interface shared the database, so it can hold other projects, unused columns, and finished counts, which `petri` can no longer make. Those are not edited in place: changing one opens a new draft.
-- **The model matches the steps before it.** After changing `plate`, `contrast`, `candidates` or `features`, train again. The tests on drawn plates may still pass with a model that no longer fits, so compare the measurements, update the table in `README.md`, and change `VERSION` in `pipeline.py`.
+- **The model matches the steps before it.** After changing `plate`, `contrast`, `candidates` or `features`, train again. The tests on drawn plates may still pass with a model that no longer fits, so compare the measurements, update the table in `README.md`, and change `VERSION` in `pipeline.py`. What the researcher sets (`Tuning`) must leave the count as it is while nothing is set, as the model is trained that way.
 - **Zero is a real result.** Do not show it for a plate that has not been counted.
 - **Original photographs are never modified.**
 - **The step diagram** at the top of the window has only the steps where the researcher can do something. When you add such a step, add it there.

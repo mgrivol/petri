@@ -8,7 +8,7 @@ answers with `show_work`.
 
 import math
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from PIL import Image
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer, Signal
@@ -27,6 +27,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from petri.domain.corrections import Marker, Point
 from petri.domain.geometry import Ellipse, contains
+from petri.domain.tuning import Tuning
 from petri.gui import outline as edits
 
 BACKGROUND = QColor("#2b2d30")
@@ -37,6 +38,8 @@ OUTLINE = QColor("#ffe45c")
 MARKER = QColor("#ff6ee0")
 SHAPE = QColor("#4fe3ff")
 SELECTED = QColor("#ffffff")
+# Only on the screen: places that show the researcher's agar and colonies.
+SPOTS = {"agar": QColor("#8dff7a"), "colony": QColor("#ffa04d")}
 
 # Sizes in screen pixels, whatever the zoom.
 MARKER_ARM = 9.0
@@ -106,6 +109,8 @@ class Canvas(QWidget):
         self._markers: Sequence[Marker] = ()
         self._shapes: list[QPolygonF] = []  # in the photograph's own coordinates
         self._fitting_outline = False
+        self._tuning: Tuning | None = None  # only while the plate is described
+        self._pointer: QPointF | None = None
         self.selected: str | None = None
 
         self._gesture: Gesture | None = None
@@ -150,17 +155,25 @@ class Canvas(QWidget):
         markers: Sequence[Marker],
         fitting_outline: bool,
         shapes: Iterable[Sequence[Point]] = (),
+        tuning: Tuning | None = None,
     ) -> None:
+        """With `tuning`, the markers are its spots."""
         self._outline = outline
         self._markers = markers
         self._shapes = [QPolygonF([QPointF(x, y) for x, y in edge]) for edge in shapes]
         self._fitting_outline = fitting_outline
+        self._tuning = tuning
         self._cancel_gesture()
         if self._fitted:
             self.fit()
         if fitting_outline or self._selected_marker() is None:
             self.selected = None
         self._update_cursor()
+        self.update()
+
+    def preview(self, tuning: Tuning) -> None:
+        """Show the limits of the agar and of the colonies while they are changed."""
+        self._tuning = tuning
         self.update()
 
     def notify(self, text: str) -> None:
@@ -251,6 +264,8 @@ class Canvas(QWidget):
             self._draw_outline(painter, self._reshaped or self._outline)
             self._draw_shapes(painter)
             self._draw_markers(painter)
+            if self._tuning:
+                self._draw_sizes(painter, self._tuning)
 
     def _draw_photograph(self, painter: QPainter) -> None:
         reduction = 1 / (self.scale * self.devicePixelRatioF())
@@ -272,26 +287,47 @@ class Canvas(QWidget):
         painter.drawPixmap(target, pixmap, QRectF(x0, y0, x1 - x0, y1 - y0))
 
     def _draw_outline(self, painter: QPainter, outline: Ellipse) -> None:
+        ellipse = self._ellipse(outline)
+        if self._fitting_outline:
+            _stroke(painter, ellipse, OUTLINE)
+            self._draw_handles(painter, outline)
+            return
+        counted = ellipse
+        if self._tuning:
+            usable = self._tuning.usable
+            counted = self._ellipse(
+                replace(outline, rx=outline.rx * usable, ry=outline.ry * usable)
+            )
+        # Darken what is not counted: the photograph minus the ellipse.
+        photograph = QRectF(self.to_window(0, 0), self.to_window(*self._size))
+        visible = photograph.intersected(QRectF(self.rect()))
+        outside = QPainterPath(counted)
+        outside.addRect(visible)
+        painter.setClipRect(visible)
+        painter.fillPath(outside, SHADE)
+        painter.setClipping(False)
+        _stroke(painter, ellipse, OUTLINE)
+        if self._tuning:
+            painter.strokePath(counted, QPen(HALO, 4))
+            painter.strokePath(counted, QPen(OUTLINE, 2, Qt.PenStyle.DashLine))
+
+    def _ellipse(self, outline: Ellipse) -> QPainterPath:
         center = self.to_window(outline.cx, outline.cy)
         level = QPainterPath()
         level.addEllipse(
             QPointF(0, 0), outline.rx * self.scale, outline.ry * self.scale
         )
         turn = QTransform().translate(center.x(), center.y()).rotate(outline.angle_deg)
-        ellipse = turn.map(level)
-        if self._fitting_outline:
-            _stroke(painter, ellipse, OUTLINE)
-            self._draw_handles(painter, outline)
-            return
-        # Darken what is not counted: the photograph minus the ellipse.
-        photograph = QRectF(self.to_window(0, 0), self.to_window(*self._size))
-        visible = photograph.intersected(QRectF(self.rect()))
-        outside = QPainterPath(ellipse)
-        outside.addRect(visible)
-        painter.setClipRect(visible)
-        painter.fillPath(outside, SHADE)
-        painter.setClipping(False)
-        _stroke(painter, ellipse, OUTLINE)
+        return turn.map(level)
+
+    def _draw_sizes(self, painter: QPainter, tuning: Tuning) -> None:
+        """The smallest and largest colony, to be held against those in the photograph."""
+        center = self._pointer or QPointF(self.width() / 2, self.height() / 2)
+        dish = math.sqrt(self._outline.rx * self._outline.ry) * self.scale
+        circles = QPainterPath()
+        for size in (tuning.smallest, tuning.largest):
+            circles.addEllipse(center, size * dish, size * dish)
+        _stroke(painter, circles, SELECTED, 1)
 
     def _draw_handles(self, painter: QPainter, outline: Ellipse) -> None:
         handles = self._handles(outline)
@@ -326,15 +362,18 @@ class Canvas(QWidget):
 
     def _draw_markers(self, painter: QPainter) -> None:
         arm = self._marker_arm()
-        crosses = QPainterPath()
+        paths: dict[str | None, QPainterPath] = {}
         for marker in self._markers:
+            crosses = paths.setdefault(getattr(marker, "kind", None), QPainterPath())
             center = self._marker_position(marker)
             x, y = center.x(), center.y()
             crosses.moveTo(x - arm, y)
             crosses.lineTo(x + arm, y)
             crosses.moveTo(x, y - arm)
             crosses.lineTo(x, y + arm)
-        _stroke(painter, crosses, MARKER, 1 + 1.5 * arm / MARKER_ARM)
+        for kind, crosses in paths.items():
+            color = SPOTS[kind] if kind else MARKER
+            _stroke(painter, crosses, color, 1 + 1.5 * arm / MARKER_ARM)
         if selected := self._selected_marker():
             ring = QPainterPath()
             center = self._marker_position(selected)
@@ -423,7 +462,15 @@ class Canvas(QWidget):
         self._update_cursor(point)
         self.update()
 
+    def leaveEvent(self, event) -> None:
+        self._pointer = None
+        self.update()
+        super().leaveEvent(event)
+
     def mouseMoveEvent(self, event) -> None:
+        self._pointer = event.position()
+        if self._tuning:
+            self.update()  # The circles follow the pointer.
         self._drag(event.position())
         self._update_cursor(event.position())
 

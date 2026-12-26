@@ -13,16 +13,23 @@ from PIL import Image, ImageChops
 from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QTimer, QUrl
 from PySide6.QtGui import QDropEvent, QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QMessageBox,
+    QScrollArea,
+    QWidget,
+)
 
 from petri.domain.geometry import Ellipse, roi_problem
+from petri.domain.tuning import Tuning
 from petri.gui import app
 from petri.gui import outline as edits
 from petri.gui.photographs import Library
 from petri.gui.style import apply_style
 from petri.gui.text import TEXT, Texts
 from petri.gui.window import MainWindow
-from petri.storage.repository import Repository
+from petri.storage.repository import Repository, parsed_tuning
 
 LEFT, RIGHT = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton
 MIDDLE = Qt.MouseButton.MiddleButton
@@ -331,7 +338,7 @@ def test_an_unfinished_outline_survives_a_restart(start, window):
 
     again = start()
     assert again.photograph.outline == outline
-    assert again.fitting_outline and shown_count(again) is None
+    assert again.step == "outline" and shown_count(again) is None
 
 
 def test_opening_the_same_file_again_continues_the_count(counting):
@@ -770,7 +777,7 @@ def test_a_drag_stops_at_the_edge_of_the_photograph():
 
 def steps(window):
     """The current step, then those that a click can open."""
-    nodes = {"outline": window.outline_node, "count": window.count_node}
+    nodes = window.nodes
     assert all(node.isVisible() for node in nodes.values())
     current = [name for name, node in nodes.items() if node.isChecked()]
     return current, [name for name, node in nodes.items() if node.isEnabled()]
@@ -780,26 +787,25 @@ def test_the_steps_show_where_we_are_and_lead_back(window):
     assert steps(window) == ([], [])
     window.open_file(IMAGES / "orientation_6.jpg")
     # A count has to be started from the panel, by hand or automatically.
-    assert steps(window) == (["outline"], ["outline"])
+    assert steps(window) == (["outline"], ["outline", "plate"])
     QTest.mouseClick(window.count_node, LEFT)
     assert shown_count(window) is None
     QTest.mouseClick(window.start_button, LEFT)
-    assert steps(window) == (["count"], ["outline", "count"])
+    assert steps(window) == (["count"], ["outline", "plate", "count"])
     window._ignore_mouse(False)
     click(window, 60, 40)
     before = marked(window)
 
     # Going back and forth, or clicking the current step, changes nothing.
-    for node, name, fitting in (
-        (window.outline_node, "outline", True),
-        (window.outline_node, "outline", True),
-        (window.count_node, "count", False),
-        (window.count_node, "count", False),
-    ):
-        QTest.mouseClick(node, LEFT)
-        assert steps(window) == ([name], ["outline", "count"])
-        assert window.outline_step.isVisible() is fitting
-        assert window.count_step.isVisible() is not fitting
+    panels = {
+        "outline": window.outline_step,
+        "plate": window.plate_step,
+        "count": window.count_step,
+    }
+    for name in ("outline", "outline", "plate", "plate", "count", "count"):
+        QTest.mouseClick(window.nodes[name], LEFT)
+        assert steps(window) == ([name], ["outline", "plate", "count"])
+        assert [n for n, panel in panels.items() if panel.isVisible()] == [name]
         assert marked(window) == before
 
     window.show_start()
@@ -809,7 +815,102 @@ def test_the_steps_show_where_we_are_and_lead_back(window):
 def test_a_new_outline_closes_the_count_step(counting):
     QTest.mouseClick(counting.outline_node, LEFT)
     counting._change_outline(Ellipse(60, 40, 45, 30, 0))
-    assert steps(counting) == (["outline"], ["outline"])
+    assert steps(counting) == (["outline"], ["outline", "plate"])
+
+
+# Describing the plate
+
+
+@pytest.fixture
+def describing(automatic):
+    QTest.mouseClick(automatic.plate_node, LEFT)
+    automatic._ignore_mouse(False)
+    return automatic
+
+
+def pull_slider(window, name, value):
+    """Drag the handle of a slider with the mouse, to about this value."""
+    slider = window.sliders[name]
+    window.plate_step.findChild(QScrollArea).ensureWidgetVisible(slider)
+    QTest.qWait(0)
+
+    def place(value):
+        share = (value - slider.minimum()) / (slider.maximum() - slider.minimum())
+        handle = 14  # about its width, which the ends of the track leave out
+        x = handle / 2 + share * (slider.width() - handle)
+        return QPoint(round(x), slider.height() // 2)
+
+    start, end = place(slider.value()), place(value)
+    QTest.mousePress(slider, LEFT, pos=start)
+    for step in range(1, 5):
+        QTest.mouseMove(slider, start + (end - start) * step / 4)
+    yield
+    QTest.mouseRelease(slider, LEFT, pos=end)
+    yield
+
+
+def test_spots_are_placed_moved_and_removed(start, describing):
+    before = marked(describing)
+    click(describing, 400, 400)
+    QTest.mouseClick(describing.spot_buttons["colony"], LEFT)
+    x, y, _ = COLONIES[0]
+    click(describing, x, y)
+    drag(describing, at(describing, 400, 400), at(describing, 420, 380))
+    click(describing, 3, 3)
+    assert "outside" in describing.canvas._notice.text()
+    tuning = describing.photograph.tuning
+    assert tuning.places("agar") == [pytest.approx((420, 380), abs=1)]
+    assert tuning.places("colony") == [pytest.approx((x, y), abs=1)]
+    # The count waits for the button, and undo is only for markers.
+    assert marked(describing) == before and shown_count(describing) == "6"
+    assert not describing.undo.isEnabled()
+
+    again = start()
+    assert again.photograph.tuning == tuning
+    QTest.mouseClick(again.plate_node, LEFT)
+    click(again, 420, 380, RIGHT)
+    click(again, x, y)
+    QTest.keyClick(again.canvas, Qt.Key.Key_Delete)
+    assert again.photograph.tuning == Tuning() and marked(again) == before
+
+
+def test_a_slider_is_shown_while_dragged_and_saved_when_released(describing):
+    dragging = pull_slider(describing, "usable", 85)
+    next(dragging)
+    assert describing.photograph.tuning == Tuning()
+    shown = describing.canvas._tuning.usable
+    assert shown == pytest.approx(0.85, abs=0.02)
+    assert describing._slider_values["usable"].text() == f"{shown:.0%}"
+    next(dragging)
+    assert describing.photograph.tuning.usable == shown
+    assert describing.focusWidget() is describing.canvas
+    QTest.mouseClick(describing.plate_reset_button, LEFT)
+    assert describing.photograph.tuning == Tuning()
+    assert describing.sliders["usable"].value() == 97
+    assert not describing.plate_reset_button.isEnabled()
+
+
+def test_the_smallest_size_never_passes_the_largest(describing):
+    list(pull_slider(describing, "largest", 20))
+    largest = describing.photograph.tuning.largest
+    assert largest == pytest.approx(0.02, abs=0.005)
+    list(pull_slider(describing, "smallest", 40))
+    tuning = describing.photograph.tuning
+    assert tuning.smallest == tuning.largest > largest
+    list(pull_slider(describing, "largest", 10))
+    tuning = describing.photograph.tuning
+    assert tuning.smallest == tuning.largest < largest
+
+
+def test_an_untouched_count_can_be_tried_again_with_other_settings(describing):
+    # The test fails if this asks to discard the markers.
+    list(pull_slider(describing, "smallest", 30))
+    QTest.mouseClick(describing.automatic_button, LEFT)
+    assert shown_count(describing) == "4"
+    assert steps(describing)[0] == ["count"]
+    # The count remembers what it was made with.
+    revision = describing.photograph.revision
+    assert parsed_tuning(revision.row) == describing.photograph.tuning
 
 
 # Language
@@ -828,7 +929,7 @@ def test_changing_the_language_keeps_the_work_on_screen(qtbot, counting):
     assert "Contar" in counting.count_node.text()
     assert counting.language_buttons[1].isChecked()
     assert marked(counting) == before and shown_count(counting) == "2"
-    assert steps(counting) == (["count"], ["outline", "count"])
+    assert steps(counting) == (["count"], ["outline", "plate", "count"])
     QTest.qWait(50)  # The layout settles.
     assert at(counting, 60, 40) == place
     assert counting.focusWidget() is counting.canvas
