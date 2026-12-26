@@ -1,4 +1,8 @@
+import os
 from pathlib import Path
+
+# Before Qt starts, so that the tests never open windows on the screen.
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from fastapi.testclient import TestClient

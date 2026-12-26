@@ -1,0 +1,519 @@
+"""The desktop interface, driven with the mouse and keyboard like a person would."""
+
+import random
+import re
+import sqlite3
+from string import Formatter
+
+import pytest
+from conftest import IMAGES
+from PIL import Image, ImageChops
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
+from PySide6.QtGui import QDropEvent, QWheelEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QWidget
+
+from petri.domain.geometry import Ellipse, roi_problem
+from petri.gui import outline as edits
+from petri.gui.photographs import Library
+from petri.gui.style import apply_style
+from petri.gui.text import TEXT, Texts
+from petri.gui.window import MainWindow
+from petri.storage.repository import Repository, new_id
+
+LEFT, RIGHT = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton
+MIDDLE = Qt.MouseButton.MiddleButton
+# Center of the blue landmark in every fixture photograph, in its own coordinates.
+LANDMARK = (30.5, 60.5)
+BLUE, PINK = (0, 0, 255), (255, 110, 224)
+
+
+@pytest.fixture
+def start(qtbot, qapp, settings, monkeypatch):
+    """Open the application on the test's own data folder, as often as needed."""
+
+    def unexpected(self, title, body):
+        pytest.fail(f"Unexpected warning: {title} {body}")
+
+    monkeypatch.setattr(MainWindow, "warn", unexpected)
+    monkeypatch.setattr(MainWindow, "confirm", unexpected)
+
+    apply_style(qapp)
+
+    def start():
+        window = MainWindow(Library(settings), settings, Texts(portuguese=False))
+        qtbot.addWidget(window)
+        window.resize(1100, 700)
+        window.reopen_last()
+        window.show()
+        return window
+
+    return start
+
+
+@pytest.fixture
+def window(start):
+    return start()
+
+
+@pytest.fixture
+def counting(window):
+    """A photograph with its outline accepted, ready for markers."""
+    window.open_file(IMAGES / "orientation_6.jpg")
+    QTest.mouseClick(window.start_button, LEFT)
+    return window
+
+
+def at(window, x, y):
+    return window.canvas.to_window(x, y).toPoint()
+
+
+def click(window, x, y, button=LEFT):
+    QTest.mouseClick(window.canvas, button, pos=at(window, x, y))
+
+
+def drag(window, start: QPoint, end: QPoint, button=LEFT):
+    QTest.mousePress(window.canvas, button, pos=start)
+    for step in range(1, 5):
+        QTest.mouseMove(window.canvas, start + (end - start) * step / 4)
+    QTest.mouseRelease(window.canvas, button, pos=end)
+
+
+def wheel(window, point: QPoint, notches=1):
+    for _ in range(abs(notches)):
+        turned = QPoint(0, 120 if notches > 0 else -120)
+        event = QWheelEvent(
+            QPointF(point),
+            QPointF(window.canvas.mapToGlobal(point)),
+            QPoint(),
+            turned,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        window.canvas.wheelEvent(event)
+
+
+def marked(window):
+    return [(marker.x, marker.y) for marker in window.photograph.markers]
+
+
+def shown_count(window):
+    return window.count.text() if window.count_box.isVisible() else None
+
+
+def on_screen(window, color) -> tuple[float, float]:
+    """Center of a color in window coordinates, whatever the scaling of the screen."""
+    ratio = window.canvas.devicePixelRatioF()
+    x, y = center_of(screenshot(window), color)
+    return x / ratio, y / ratio
+
+
+def center_of(image: Image.Image, color) -> tuple[float, float]:
+    """Center of the pixels of about one color, from the top left corner."""
+    close = Image.new("L", image.size, 255)
+    for band, wanted in zip(image.split(), color):
+        near = band.point([255 * (abs(value - wanted) < 70) for value in range(256)])
+        close = ImageChops.darker(close, near)
+    left, top, right, bottom = close.getbbox()
+    return (left + right) / 2, (top + bottom) / 2
+
+
+def screenshot(window) -> Image.Image:
+    grabbed = window.canvas.grab().toImage()
+    grabbed = grabbed.convertToFormat(grabbed.Format.Format_RGB888)
+    return Image.frombuffer(
+        "RGB",
+        (grabbed.width(), grabbed.height()),
+        bytes(grabbed.constBits()),
+        "raw",
+        "RGB",
+        grabbed.bytesPerLine(),
+        1,
+    )
+
+
+def landmark_on_screen(window):
+    """Where the photograph shows the landmark, without the markers in the way."""
+    QTest.keyPress(window.canvas, Qt.Key.Key_H)
+    center = on_screen(window, BLUE)
+    QTest.keyRelease(window.canvas, Qt.Key.Key_H)
+    return center
+
+
+# Alignment
+
+
+@pytest.mark.parametrize("orientation", ["none", *range(1, 9)])
+def test_a_marker_stays_on_its_colony(window, tmp_path, orientation):
+    window.open_file(IMAGES / f"orientation_{orientation}.jpg")
+    window._change_outline(Ellipse(60, 40, 50, 38, 0))
+    QTest.mouseClick(window.start_button, LEFT)
+    x, y = landmark_on_screen(window)
+    QTest.mouseClick(window.canvas, LEFT, pos=QPoint(round(x), round(y)))
+    assert marked(window) == [pytest.approx(LANDMARK, abs=0.2)]
+    window.canvas.selected = None
+
+    def check():
+        drawn = on_screen(window, PINK)
+        # Within a tenth of a photograph pixel, plus rounding to screen pixels.
+        tolerance = 1.5 + 0.1 * window.canvas.scale
+        assert drawn == pytest.approx(landmark_on_screen(window), abs=tolerance)
+
+    check()
+    pointer = QPoint(round(x) + 40, round(y) - 30)
+    for notches in (2, 3, 2, -6):
+        wheel(window, pointer, notches)
+        check()
+    drag(window, QPoint(500, 300), QPoint(560, 260), MIDDLE)
+    check()
+    window.resize(900, 600)
+    check()
+
+    window.export_to(tmp_path / "result.png")
+    exported = Image.open(tmp_path / "result.png")
+    assert exported.width == 120
+    drawn = center_of(exported.crop((0, 0, 120, 80)), PINK)
+    assert drawn == pytest.approx(LANDMARK, abs=1)
+
+
+def test_zoom_keeps_the_point_under_the_pointer(counting):
+    canvas = counting.canvas
+    pointer = at(counting, 45, 50)
+    before = canvas.to_photograph(QPointF(pointer))
+    scale = canvas.scale
+    wheel(counting, pointer, 3)
+    assert canvas.scale > 1.5 * scale
+    assert canvas.to_photograph(QPointF(pointer)) == pytest.approx(before)
+
+
+def test_reduced_copies_line_up_with_the_photograph(window, tmp_path):
+    # Large and with odd sides, so that a much smaller copy is the one drawn.
+    photograph = Image.new("RGB", (3001, 2215), "white")
+    photograph.paste((0, 0, 255), (2400, 1500, 2500, 1600))
+    photograph.save(tmp_path / "large.png")
+    window.open_file(tmp_path / "large.png")
+    canvas = window.canvas
+    for factor in (1, 2, 2, 3):
+        canvas.zoom(factor, canvas.to_window(2450, 1550))
+        expected = canvas.to_window(2450, 1550).toTuple()
+        assert landmark_on_screen(window) == pytest.approx(expected, abs=1)
+
+
+# Markers
+
+
+def test_click_drag_and_delete(counting):
+    assert shown_count(counting) == "0"
+    click(counting, 60, 40)
+    click(counting, 70, 40)
+    assert shown_count(counting) == "2"
+
+    drag(counting, at(counting, 60, 40), at(counting, 50, 30))
+    assert marked(counting)[0] == pytest.approx((50, 30), abs=0.2)
+    assert shown_count(counting) == "2"
+
+    click(counting, 50, 30)
+    QTest.keyClick(counting.canvas, Qt.Key.Key_Delete)
+    assert marked(counting) == [pytest.approx((70, 40), abs=0.2)]
+    click(counting, 70, 40, RIGHT)
+    assert shown_count(counting) == "0"
+
+
+def test_keys_reach_the_photograph_after_using_the_buttons(counting):
+    assert counting.focusWidget() is counting.canvas
+    QTest.mouseClick(counting.outline_button, LEFT)
+    assert counting.focusWidget() is counting.canvas
+
+
+def test_quick_clicks_on_neighbors_mark_both(counting):
+    QTest.mouseClick(counting.canvas, LEFT, pos=at(counting, 60, 40))
+    # Qt reports this press as a double click.
+    QTest.mouseDClick(counting.canvas, LEFT, pos=at(counting, 66, 40))
+    QTest.mouseRelease(counting.canvas, LEFT, pos=at(counting, 66, 40))
+    assert len(marked(counting)) == 2
+
+
+def test_panning_does_not_add_markers(counting):
+    canvas = counting.canvas
+    click(counting, 60, 40)
+    for button, key in ((LEFT, None), (MIDDLE, None), (LEFT, Qt.Key.Key_Space)):
+        grabbed = at(counting, 70, 45)
+        before = canvas.to_photograph(QPointF(grabbed))
+        if key:
+            QTest.keyPress(canvas, key)
+            # Space also moves the photograph when a marker is under the pointer.
+            grabbed = at(counting, 60, 40)
+            before = canvas.to_photograph(QPointF(grabbed))
+        target = grabbed + QPoint(40, 25)
+        drag(counting, grabbed, target, button)
+        if key:
+            QTest.keyRelease(canvas, key)
+        assert canvas.to_photograph(QPointF(target)) == pytest.approx(before)
+        assert marked(counting) == [pytest.approx((60, 40), abs=0.2)]
+
+
+def test_points_outside_the_outline_are_refused(counting):
+    click(counting, 3, 3)
+    assert shown_count(counting) == "0"
+    assert "outside" in counting.canvas._notice.text()
+    click(counting, 60, 40)
+    drag(counting, at(counting, 60, 40), at(counting, 3, 3))
+    assert marked(counting) == [pytest.approx((60, 40), abs=0.2)]
+
+
+def test_nothing_is_edited_while_the_overlay_is_hidden(counting):
+    click(counting, 60, 40)
+    QTest.keyPress(counting.canvas, Qt.Key.Key_H)
+    click(counting, 70, 40)
+    click(counting, 60, 40, RIGHT)
+    QTest.keyClick(counting.canvas, Qt.Key.Key_Delete)
+    QTest.keyRelease(counting.canvas, Qt.Key.Key_H)
+    assert shown_count(counting) == "1"
+
+
+def test_undo_and_redo(counting):
+    def press(key):
+        QTest.keyClick(counting.canvas, key, Qt.KeyboardModifier.ControlModifier)
+
+    states = [marked(counting)]
+    click(counting, 60, 40)
+    states.append(marked(counting))
+    click(counting, 70, 40)
+    states.append(marked(counting))
+    drag(counting, at(counting, 60, 40), at(counting, 50, 30))
+    states.append(marked(counting))
+    click(counting, 70, 40, RIGHT)
+    states.append(marked(counting))
+
+    for expected in reversed(states[:-1]):
+        press(Qt.Key.Key_Z)
+        assert sorted(marked(counting)) == sorted(expected)
+    assert not counting.undo.isEnabled()
+    press(Qt.Key.Key_Z)
+    for expected in states[1:]:
+        press(Qt.Key.Key_Y)
+        assert sorted(marked(counting)) == sorted(expected)
+    assert not counting.redo.isEnabled()
+
+    press(Qt.Key.Key_Z)
+    click(counting, 80, 40)
+    assert not counting.redo.isEnabled()
+
+
+# Saving
+
+
+def test_work_survives_a_restart(start, counting):
+    click(counting, 60, 40)
+    click(counting, 70, 40)
+    drag(counting, at(counting, 70, 40), at(counting, 75, 45))
+    before, outline = marked(counting), counting.photograph.outline
+    # Not closed: a crash or a power cut must not lose anything either.
+
+    again = start()
+    assert marked(again) == before
+    assert again.photograph.outline == outline
+    assert shown_count(again) == "2"
+    again.undo.trigger()
+    assert marked(again)[1] == pytest.approx((70, 40), abs=0.2)
+
+
+def test_an_unfinished_outline_survives_a_restart(start, window):
+    window.open_file(IMAGES / "orientation_6.jpg")
+    drag(window, at(window, 60, 40), at(window, 65, 42))
+    outline = window.photograph.outline
+    assert (outline.cx, outline.cy) == pytest.approx((65, 42), abs=0.3)
+
+    again = start()
+    assert again.photograph.outline == outline
+    assert again.fitting_outline and shown_count(again) is None
+
+
+def test_opening_the_same_file_again_continues_the_count(counting):
+    click(counting, 60, 40)
+    counting.show_start()
+    assert counting.start.plates.count() == 1
+    plates = counting.start.plates
+    assert "1 colony" in plates.item(0).text()
+    QTest.mouseClick(
+        plates.viewport(), LEFT, pos=plates.visualItemRect(plates.item(0)).center()
+    )
+    assert shown_count(counting) == "1"
+
+    counting.open_file(IMAGES / "orientation_6.jpg")
+    assert shown_count(counting) == "1"
+    counting.open_file(IMAGES / "orientation_3.jpg")
+    assert shown_count(counting) is None
+    counting.show_start()
+    assert counting.start.plates.count() == 2
+
+
+def test_a_file_can_be_dropped_anywhere(counting):
+    def drop(window):
+        window.show_start()
+        # Qt gives a file to the innermost widget that accepts one.
+        inside = window.findChildren(QWidget)
+        assert not [widget for widget in inside if widget.acceptDrops()]
+        files = QMimeData()
+        files.setUrls([QUrl.fromLocalFile(str(IMAGES / "orientation_6.jpg"))])
+        event = QDropEvent(
+            QPointF(50, 50),
+            Qt.DropAction.CopyAction,
+            files,
+            LEFT,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        window.dropEvent(event)
+
+    click(counting, 60, 40)
+    drop(counting)
+    assert shown_count(counting) == "1"
+
+
+def test_a_failed_save_is_reported_and_not_shown(counting, monkeypatch):
+    click(counting, 60, 40)
+    warnings = []
+    monkeypatch.setattr(MainWindow, "warn", lambda self, *text: warnings.append(text))
+
+    def disk_full(*_):
+        raise sqlite3.OperationalError("database or disk is full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Repository, "save_edits", disk_full)
+        click(counting, 70, 40)
+        counting.undo.trigger()
+    assert len(warnings) == 2 and "disk is full" in warnings[0][1]
+    assert shown_count(counting) == "1"
+
+    click(counting, 70, 40)
+    assert shown_count(counting) == "2" and len(warnings) == 2
+
+
+def test_an_unreadable_file_keeps_the_current_photograph(
+    counting, tmp_path, monkeypatch
+):
+    warnings = []
+    monkeypatch.setattr(MainWindow, "warn", lambda self, *text: warnings.append(text))
+    click(counting, 60, 40)
+    (tmp_path / "notes.jpg").write_text("not a photograph")
+    counting.open_file(tmp_path / "notes.jpg")
+    counting.open_file(tmp_path / "missing.jpg")
+    assert len(warnings) == 2
+    assert shown_count(counting) == "1"
+    click(counting, 70, 40)
+    assert shown_count(counting) == "2"
+
+
+def test_a_count_finished_in_the_web_version_continues_in_a_new_draft(start, counting):
+    click(counting, 60, 40)
+    repository, finished = counting.library.repository, counting.photograph.revision
+    repository.complete(
+        new_id(), finished.row["id"], finished.row["save_sequence"], False
+    )
+    again = start()
+    assert shown_count(again) == "1"
+    click(again, 70, 40)
+    assert shown_count(again) == "2"
+    assert repository.revision(finished.row["id"]).state.counts.current == 1
+
+
+# Outline
+
+
+def test_changing_the_outline_warns_before_discarding_markers(counting, monkeypatch):
+    click(counting, 60, 40)
+    before, outline = marked(counting), counting.photograph.outline
+    questions = []
+
+    def answer(value):
+        def confirm(self, title, body):
+            questions.append(title)
+            return value
+
+        monkeypatch.setattr(MainWindow, "confirm", confirm)
+
+    counting._fit_outline()
+    answer(False)
+    drag(counting, at(counting, 50, 50), at(counting, 60, 50))
+    assert questions == ["Discard 1 marker?"]
+    assert (marked(counting), counting.photograph.outline) == (before, outline)
+
+    # Looking at the outline without changing it loses nothing.
+    QTest.mouseClick(counting.start_button, LEFT)
+    assert shown_count(counting) == "1"
+
+    counting._fit_outline()
+    answer(True)
+    drag(counting, at(counting, 50, 50), at(counting, 60, 50))
+    assert counting.photograph.outline.cx == pytest.approx(outline.cx + 10, abs=0.3)
+    # A plate that is not counted yet has no result, not even zero.
+    assert marked(counting) == [] and shown_count(counting) is None
+    drag(counting, at(counting, 60, 50), at(counting, 55, 50))
+    assert len(questions) == 2
+
+
+def test_outline_handles(window):
+    window.open_file(IMAGES / "orientation_6.jpg")
+    canvas = window.canvas
+
+    def pull(part, dx, dy):
+        handle = canvas._handles(window.photograph.outline)[part].toPoint()
+        drag(window, handle, handle + QPoint(dx, dy))
+        return window.photograph.outline
+
+    before = window.photograph.outline
+    wider = pull((1, 0), 40, 0)
+    assert wider.rx > before.rx and wider.ry == before.ry
+    assert wider.cx - wider.rx == pytest.approx(before.cx - before.rx)
+    smaller = pull((-1, -1), 60, 60)
+    assert smaller.rx / smaller.ry == pytest.approx(wider.rx / wider.ry)
+    turned = pull("rotate", 80, 20)
+    assert 10 < turned.angle_deg < 90
+    assert (turned.rx, turned.ry) == (smaller.rx, smaller.ry)
+
+
+def test_every_edit_keeps_the_outline_inside_the_photograph():
+    chance = random.Random(1)
+    size = (400, 300)
+    outline = edits.first_guess(size)
+    for _ in range(3000):
+        dx, dy = chance.uniform(-250, 250), chance.uniform(-250, 250)
+        kind = chance.choice(["move", "rotate", "circle", *edits_sides()])
+        if kind == "move":
+            outline = edits.move(outline, dx, dy, size)
+        elif kind == "rotate":
+            outline = edits.rotate(outline, dx, size) or outline
+        elif kind == "circle":
+            outline = edits.to_circle(outline, size)
+        else:
+            outline = edits.resize(outline, kind, dx, dy, size, smallest=5)
+        assert roi_problem(outline, *size) is None, (kind, outline)
+        assert min(outline.rx, outline.ry) > 4.99
+
+
+def edits_sides():
+    return [(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y]
+
+
+def test_a_drag_stops_at_the_edge_of_the_photograph():
+    circle = Ellipse(100, 100, 50, 50, 0)
+    assert edits.move(circle, 500, 0, (300, 200)).cx == 250
+    stretched = edits.resize(circle, (1, 0), 500, 0, (300, 200), 5)
+    assert stretched.cx + stretched.rx == pytest.approx(300)
+    assert stretched.cx - stretched.rx == pytest.approx(50)
+
+
+# Text
+
+
+def test_both_languages_have_the_same_values():
+    def fields(text):
+        return {name for _, name, _, _ in Formatter().parse(text) if name}
+
+    for key, (english, portuguese) in TEXT.items():
+        assert english and portuguese, key
+        assert fields(english) == fields(portuguese), key
+        tags = [re.findall(r"</?\w+>", text) for text in (english, portuguese)]
+        assert sorted(tags[0]) == sorted(tags[1]), key

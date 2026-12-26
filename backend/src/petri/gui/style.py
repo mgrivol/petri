@@ -1,0 +1,105 @@
+"""Colors, fonts and the icon. The same on every system, whatever its theme."""
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QApplication
+
+STYLE = """
+QMainWindow, #panel, #toolbar { background: #ffffff; }
+QWidget { color: #212529; font-size: 14px; }
+QToolTip { color: #212529; background: #ffffff; border: 1px solid #ced4da; }
+#toolbar { border-bottom: 1px solid #dee2e6; }
+#panel { border-left: 1px solid #dee2e6; }
+
+#title { font-size: 34px; font-weight: 600; }
+#intro { font-size: 16px; }
+#heading { font-size: 17px; font-weight: 600; }
+#muted { color: #5c636a; font-size: 13px; }
+#name { font-weight: 600; padding: 0 10px; }
+#zoom { color: #5c636a; }
+#count { font-size: 54px; font-weight: 600; }
+
+QPushButton {
+    padding: 9px 16px;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    background: #ffffff;
+}
+QPushButton:hover { background: #f1f3f5; }
+QPushButton:focus { border-color: #0b7a6b; }
+QPushButton#primary {
+    color: #ffffff;
+    font-weight: 600;
+    border-color: #0b7a6b;
+    background: #0b7a6b;
+}
+QPushButton#primary:hover { background: #096558; }
+QPushButton#primary:focus { border-color: #053a33; }
+
+QToolButton {
+    padding: 6px 10px;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    background: #ffffff;
+}
+QToolButton:hover { background: #f1f3f5; }
+QToolButton:disabled { color: #adb5bd; border-color: #e9ecef; }
+
+QListWidget {
+    border: none;
+    background: transparent;
+    outline: none;
+    activate-on-singleclick: 1;
+}
+QListWidget::item { padding: 6px; border: 1px solid transparent; border-radius: 6px; }
+QListWidget::item:hover { background: #e6f4f1; }
+QListWidget::item:selected { color: #212529; border-color: #0b7a6b; background: #e6f4f1; }
+
+QScrollBar:vertical { width: 12px; background: transparent; }
+QScrollBar::handle:vertical {
+    min-height: 32px;
+    margin: 1px;
+    border-radius: 5px;
+    background: #ced4da;
+}
+QScrollBar::handle:vertical:hover { background: #adb5bd; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+#notice {
+    padding: 9px 16px;
+    color: #ffffff;
+    background: #16181a;
+    border: 1px solid #868e96;
+    border-radius: 6px;
+}
+"""
+
+
+def apply_style(app: QApplication) -> None:
+    app.setStyle("Fusion")
+    app.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    app.setStyleSheet(STYLE)
+    app.setWindowIcon(app_icon())
+
+
+def app_icon() -> QIcon:
+    """A dish with four colonies, one of them marked."""
+    pixmap = QPixmap(256, 256)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(QColor("#0b7a6b"), 14))
+    painter.setBrush(QColor("#d8efe9"))
+    painter.drawEllipse(QRectF(14, 14, 228, 228))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor("#0b7a6b"))
+    for x, y, radius in ((88, 92, 17), (92, 170, 13), (178, 176, 19)):
+        painter.drawEllipse(QPointF(x, y), radius, radius)
+    painter.setPen(
+        QPen(QColor("#d6338a"), 17, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    )
+    painter.drawLine(QPointF(138, 98), QPointF(192, 98))
+    painter.drawLine(QPointF(165, 71), QPointF(165, 125))
+    painter.end()
+    return QIcon(pixmap)

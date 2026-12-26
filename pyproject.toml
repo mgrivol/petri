@@ -8,9 +8,13 @@ dependencies = [
     "fastapi>=0.168.4",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
+    "pyside6-essentials>=6.12.1",
     "python-multipart>=0.0.37",
     "uvicorn>=0.58.0",
 ]
+
+[project.scripts]
+petri = "petri.gui.app:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -28,4 +32,5 @@ dev = [
     "httpx>=0.29.0",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
+    "pytest-qt>=4.5.0",
 ]
