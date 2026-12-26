@@ -19,9 +19,9 @@ wanted_node="$(cat .node-version)"
 node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true; }
 if [[ "$(node_major)" != "$wanted_node" ]]; then
   PATH="$HOME/.local/share/fnm/aliases/default/bin:$PATH"
-  [[ "$(node_major)" == "$wanted_node" ]] || fail "Node $wanted_node is required (see docs/development.md)"
+  [[ "$(node_major)" == "$wanted_node" ]] || fail "Node $wanted_node is required (see README.md)"
 fi
-command -v uv >/dev/null || fail "uv is required (see docs/development.md)"
+command -v uv >/dev/null || fail "uv is required (see README.md)"
 
 port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 for port in "$PETRI_API_PORT" "$web_port"; do

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { latestRevision, newProject, startManualCount, total } from "./helpers";
 
-// Informal measurements (T11). Only a gross slowdown fails the test.
+// Informal measurements. Only a gross slowdown fails the test.
 for (const count of [0, 1000, 3500]) {
   test(`pan and zoom with ${count} markers`, async ({ page }) => {
     await newProject(page);

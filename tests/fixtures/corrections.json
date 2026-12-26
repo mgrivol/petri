@@ -593,7 +593,7 @@
    }
   },
   {
-   "name": "data_model.md example",
+   "name": "move, remove and add together",
    "roi": {
     "type": "ellipse",
     "cx": 400,

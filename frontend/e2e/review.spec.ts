@@ -18,7 +18,7 @@ import {
 } from "./helpers";
 import { readFileSync } from "node:fs";
 
-test("T02: a batch with duplicates and bad files keeps every good one", async ({ page }) => {
+test("a batch with duplicates and bad files keeps every good one", async ({ page }) => {
   await newProject(page, ["orientation_1.jpg"]);
   const jpeg = readFileSync(fixture("orientation_6.jpg"));
   const file = (name: string, buffer: Buffer) => ({ name, mimeType: "image/jpeg", buffer });
@@ -46,7 +46,7 @@ test("T02: a batch with duplicates and bad files keeps every good one", async ({
   await expect(page.getByLabel("Notes")).toHaveValue("First dilution");
 });
 
-test("T03/T04: a landmark stays aligned through zoom, pan and reload", async ({ page }) => {
+test("a landmark stays aligned through zoom, pan and reload", async ({ page }) => {
   await newProject(page);
   await startManualCount(page);
   await tool(page, "Add");
@@ -90,7 +90,7 @@ test("T03/T04: a landmark stays aligned through zoom, pan and reload", async ({ 
   expect(Math.abs(y - LANDMARK.y)).toBeLessThan(1);
 });
 
-test("T04: outline resize, rotation, reset and an outline outside the image", async ({ page }) => {
+test("outline resize, rotation, reset and an outline outside the image", async ({ page }) => {
   await newProject(page);
   const radius = page.getByLabel("Radius 1");
   await expect(radius).toHaveValue("420");
@@ -116,7 +116,7 @@ test("T04: outline resize, rotation, reset and an outline outside the image", as
   await expect(page.getByRole("alert")).toContainText("too small");
 });
 
-test("T06: marker edits, undo, redo, branching and hidden overlays", async ({ page }) => {
+test("marker edits, undo, redo, branching and hidden overlays", async ({ page }) => {
   await newProject(page);
   await startManualCount(page);
   await tool(page, "Add");
@@ -170,7 +170,7 @@ test("T06: marker edits, undo, redo, branching and hidden overlays", async ({ pa
   expect(revision.counts.current).toBe(3);
 });
 
-test("T07: zero, unreviewable and correcting a completed review", async ({ page }) => {
+test("zero, unreviewable and correcting a completed review", async ({ page }) => {
   await newProject(page);
   await startManualCount(page);
   await expect(page.getByLabel("Count breakdown")).toContainText("Not completed");
@@ -222,7 +222,7 @@ test("a changed outline starts a new, empty review", async ({ page }) => {
   await total(page, 1);
 });
 
-test("T08: failed and refused saves keep the edits", async ({ page }) => {
+test("failed and refused saves keep the edits", async ({ page }) => {
   await newProject(page, ["plate.png", "orientation_1.jpg"]);
   await startManualCount(page);
   await tool(page, "Add");
@@ -283,7 +283,7 @@ test("T08: failed and refused saves keep the edits", async ({ page }) => {
   await saved(page);
 });
 
-test("T09: the image and the printed report show the whole reviewed plate", async ({ page }) => {
+test("the image and the printed report show the whole reviewed plate", async ({ page }) => {
   await page.addInitScript(() => {
     window.print = () => document.body.setAttribute("data-printed", "yes");
   });
@@ -511,7 +511,7 @@ test("nothing is requested from another host", async ({ page }) => {
 const language = (page: Page, short: "EN" | "PT") =>
   page.getByRole("radiogroup", { name: /^(Language|Idioma)$/ }).getByText(short).click();
 
-test.describe("T14: in a Brazilian Portuguese browser", () => {
+test.describe("in a Brazilian Portuguese browser", () => {
   test.use({ locale: "pt-BR" });
 
   test("the interface starts in Portuguese and remembers another choice", async ({ page }) => {
@@ -526,7 +526,7 @@ test.describe("T14: in a Brazilian Portuguese browser", () => {
   });
 });
 
-test("T14: switching language keeps the review and translates what is shown", async ({ page }) => {
+test("switching language keeps the review and translates what is shown", async ({ page }) => {
   await newProject(page);
   await startManualCount(page);
   await tool(page, "Add");
@@ -560,7 +560,7 @@ test("T14: switching language keeps the review and translates what is shown", as
   await expect(page.getByRole("banner").getByRole("status")).toHaveText("Salvo");
 });
 
-test("T14: the report follows the language and the image does not", async ({ page }) => {
+test("the report follows the language and the image does not", async ({ page }) => {
   const image = async (name: string) => {
     const download = page.waitForEvent("download");
     await button(page, name).click();
@@ -588,7 +588,7 @@ test("T14: the report follows the language and the image does not", async ({ pag
   }
 });
 
-test("T14: outline fields accept a decimal comma in Portuguese", async ({ page }) => {
+test("outline fields accept a decimal comma in Portuguese", async ({ page }) => {
   await newProject(page);
   await language(page, "PT");
   // Many number pads type a point, which has to count as the comma.

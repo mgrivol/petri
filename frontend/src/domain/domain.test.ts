@@ -46,7 +46,7 @@ test("non-finite outlines are rejected", () => {
 });
 
 describe("viewport", () => {
-  // data_model.md: preview scale 0.25, zoom 2, translation (40, 20).
+  // Preview scale 0.25, zoom 2, translation (40, 20).
   const view = { scale: 0.25 * 2, x: 40, y: 20 };
 
   test("maps canonical to screen", () => {
