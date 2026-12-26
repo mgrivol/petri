@@ -16,6 +16,8 @@ Before an automatic count, the researcher can describe the plate: how much of th
 
 A diagram at the top always shows the current step: fitting the outline of the dish, describing the plate, or counting colonies. Click a step to go back to it. The markers stay unless the outline changes. After adjusting the outline by hand, **Fit automatically** finds the dish again.
 
+Each step in the diagram has a tick once the researcher has checked it. Changing anything in a step ticks it, and **I checked this step** ticks one that was right as it was, or takes the tick away. What `petri` does on its own never ticks a step, and a new count starts without one.
+
 It has only been run on Linux so far. The lab uses Windows 11.
 
 ## How well it counts

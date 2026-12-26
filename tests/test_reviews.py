@@ -144,12 +144,17 @@ def test_a_data_folder_from_before_automatic_counts_opens(settings, draft):
            ALTER TABLE revisions DROP COLUMN tuning;
            ALTER TABLE plates DROP COLUMN tuning;
            ALTER TABLE plates DROP COLUMN reset_at;
+           ALTER TABLE plates DROP COLUMN outline_checked;
+           ALTER TABLE plates DROP COLUMN tuning_checked;
+           ALTER TABLE revisions DROP COLUMN checked;
            PRAGMA user_version = 1;""")
     connection.close()
 
     photograph = Library(settings).open(plate_id)
     assert photograph.markers == before and photograph.counting
     assert not photograph.automatic and photograph.revision.shapes() == {}
+    # Work from before the steps could be ticked still shows.
+    assert photograph.is_checked("count") and not photograph.is_checked("plate")
     photograph.add(50, 40)
     assert len(photograph.markers) == 2
 
@@ -193,6 +198,46 @@ def test_what_is_known_about_a_plate_is_saved_with_it(settings, photograph):
     assert again.tuning.spots[0].id == spot
     again.remove_spot(again.tuning.spots[0])
     assert again.tuning.places("agar") == []
+
+
+def checked(photograph):
+    return [s for s in ("outline", "plate", "count") if photograph.is_checked(s)]
+
+
+def test_checked_steps_are_saved(settings, library, photograph):
+    def restarted():
+        return Library(settings).open(photograph.plate["id"])
+
+    # Counting on the outline that was proposed does not check it.
+    photograph.start_counting()
+    assert checked(photograph) == []
+    photograph.set_checked("outline", True)
+    photograph.set_checked("plate", True)
+    photograph.set_checked("count", True)
+    assert checked(restarted()) == ["outline", "plate", "count"]
+    # What the researcher said stands, whatever they change afterwards.
+    photograph.set_checked("plate", False)
+    photograph.set_checked("count", False)
+    photograph.add_spot("agar", 60, 40)
+    photograph.add(60, 40)
+    assert checked(restarted()) == ["outline"]
+
+    library.reset(photograph.plate["id"])
+    assert checked(restarted()) == []
+    # An outline that is right as it was proposed is saved with the tick.
+    again = restarted()
+    again.set_checked("outline", True)
+    assert restarted().revision.roi == again.outline
+    library.reset(photograph.plate["id"])
+    restarted().set_checked("plate", True)
+    assert listed(library) == [[photograph.plate["id"]], []]
+
+
+def test_checking_a_finished_count_opens_a_new_draft(settings, draft):
+    finish(settings, draft)
+    finished = draft.revision.row["id"]
+    draft.set_checked("count", True)
+    assert draft.is_checked("count") and draft.revision.row["id"] != finished
 
 
 def listed(library):

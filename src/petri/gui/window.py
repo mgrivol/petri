@@ -32,6 +32,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -58,8 +59,16 @@ from petri.domain.tuning import SpotKind, Tuning
 from petri.errors import PetriError
 from petri.gui import outline as edits
 from petri.gui.canvas import SPOTS, Canvas
-from petri.gui.photographs import Entry, Library, Photograph, has_work
-from petri.gui.style import app_icon
+from petri.gui.photographs import (
+    COUNT,
+    OUTLINE,
+    PLATE,
+    Entry,
+    Library,
+    Photograph,
+    has_work,
+)
+from petri.gui.style import app_icon, check_icon
 from petri.gui.text import LANGUAGES, Texts
 
 # What can go wrong with files and storage. Anything else is a bug.
@@ -67,8 +76,6 @@ PROBLEMS = (PetriError, sqlite3.Error, OSError)
 THUMBNAIL = QSize(208, 156)
 PANEL_WIDTH = 290
 
-# The steps the researcher takes part in, in the order of the diagram.
-OUTLINE, PLATE, COUNT = "outline", "plate", "count"
 # A slider has whole numbers: how many make 1, the lowest and the highest.
 SLIDERS = {
     "usable": (100, 80, 100),
@@ -140,8 +147,8 @@ class MainWindow(QMainWindow):
         def step(number: int, key: str, run: Callable[[], object]) -> QPushButton:
             node = _button("", run, "step")
             node.setCheckable(True)
-            self.text.show(lambda text: node.setText(f"{number}   {text}"), key)
-            self.text.show(node.setToolTip, f"{key}_hint")
+            node.setIconSize(QSize(18, 18))
+            self.text.show(lambda text: node.setText(f" {number}   {text}"), key)
             return node
 
         self.outline_node = step(1, "step_outline", self._fit_outline)
@@ -287,6 +294,15 @@ class MainWindow(QMainWindow):
         self.export_button = _text_button(text, "export", self.export, "primary")
         step.addWidget(self.export_button)
         column.addWidget(self.count_step, 1)
+
+        # In the same place for every step.
+        self.checked_box = QCheckBox()
+        text.show(self.checked_box.setText, "checked")
+        text.show(self.checked_box.setToolTip, "checked_hint")
+        self.checked_box.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.checked_box.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.checked_box.clicked.connect(self._check_step)
+        column.addWidget(self.checked_box)
         return panel
 
     def _build_plate_step(self) -> QWidget:
@@ -504,15 +520,25 @@ class MainWindow(QMainWindow):
         self.mask_button.setVisible(photograph.automatic)
         self.undo.setEnabled(counting and photograph.can_undo)
         self.redo.setEnabled(counting and photograph.can_redo)
+        self.checked_box.setChecked(photograph.is_checked(self.step))
         self._show_steps()
 
     def _show_steps(self) -> None:
-        """Mark the current step, and offer the ones that can be opened."""
+        """Mark the current step and those already checked, and offer the ones that can
+        be opened.
+        """
         opened = self.photograph is not None
         for step, node in self.nodes.items():
             # Counting starts from the panel, by hand or automatically.
             node.setEnabled(opened and (step != COUNT or self.photograph.counting))
             node.setChecked(opened and step == self.step)
+            checked = opened and self.photograph.is_checked(step)
+            node.setIcon(check_icon(checked))
+            hint = self.text(f"step_{step}_hint")
+            if opened:
+                state = self.text("step_checked" if checked else "step_not_checked")
+                hint = f"{state}\n{hint}"
+            node.setToolTip(hint)
 
     @contextmanager
     def _saving(self) -> Iterator[None]:
@@ -573,6 +599,11 @@ class MainWindow(QMainWindow):
     def _go_to(self, step: str) -> None:
         self.step = step
         self._refresh()
+        self._ignore_second_click()
+
+    def _check_step(self, checked: bool) -> None:
+        with self._saving():
+            self.photograph.set_checked(self.step, checked)
         self._ignore_second_click()
 
     def _change_outline(self, outline: Ellipse) -> None:

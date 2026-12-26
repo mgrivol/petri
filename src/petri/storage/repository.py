@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
+from typing import Literal
 from uuid import uuid4
 
 from petri.domain.corrections import (
@@ -132,12 +133,26 @@ class Repository:
             )
             return _one(db, "plates", plate_id)
 
+    def check_plate(
+        self,
+        plate_id: str,
+        step: Literal["outline_checked", "tuning_checked"],
+        checked: bool,
+    ) -> sqlite3.Row:
+        with self._db.write() as db:
+            db.execute(
+                f"UPDATE plates SET {step} = ? WHERE id = ?", (int(checked), plate_id)
+            )
+            return _one(db, "plates", plate_id)
+
     def reset_plate(self, plate_id: str) -> None:
         """Erase everything known about a photograph, except the photograph itself."""
         with self._db.write() as db:
             _erase_revisions(db, plate_id)
             db.execute(
-                "UPDATE plates SET tuning = NULL, notes = '', reset_at = ? WHERE id = ?",
+                """UPDATE plates SET tuning = NULL, outline_checked = NULL,
+                          tuning_checked = NULL, notes = '', reset_at = ?
+                   WHERE id = ?""",
                 (_now(), plate_id),
             )
 
@@ -152,10 +167,21 @@ class Repository:
         with self._db.read() as db:
             return _load(db, _one(db, "revisions", revision_id))
 
-    def create_revision(self, plate_id: str, roi: Ellipse) -> Revision:
-        """Save an outline. Nothing is carried over from earlier revisions."""
+    def create_revision(
+        self, plate_id: str, roi: Ellipse, adjusted: bool = False
+    ) -> Revision:
+        """Save an outline. Nothing is carried over from earlier revisions.
+
+        An adjusted outline counts as checked, unless the researcher said otherwise.
+        """
         with self._db.write() as db:
             _require_valid(db, plate_id, roi)
+            if adjusted:
+                db.execute(
+                    """UPDATE plates SET outline_checked = coalesce(outline_checked, 1)
+                       WHERE id = ?""",
+                    (plate_id,),
+                )
             return _insert(
                 db, plate_id=plate_id, status="unstarted", roi=json.dumps(asdict(roi))
             )
@@ -212,6 +238,11 @@ class Repository:
         with self._db.write() as db:
             _expect(db, revision_id, expected, ("unstarted",))
             return _advance(db, revision_id, expected, status="draft", source="manual")
+
+    def check_count(self, revision_id: str, expected: int, checked: bool) -> Revision:
+        with self._db.write() as db:
+            _expect(db, revision_id, expected, ("draft",))
+            return _advance(db, revision_id, expected, checked=int(checked))
 
     def save_edits(
         self,
@@ -343,7 +374,7 @@ def _expect(
 
 
 def _advance(
-    db: sqlite3.Connection, revision_id: str, expected: int, **changes: str | None
+    db: sqlite3.Connection, revision_id: str, expected: int, **changes: str | int | None
 ) -> Revision:
     values = {"save_sequence": expected + 1, "updated_at": _now(), **changes}
     assignments = ", ".join(f"{column} = ?" for column in values)

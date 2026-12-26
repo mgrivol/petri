@@ -58,7 +58,7 @@ Things that are easy to break:
 - **The model matches the steps before it.** After changing `plate`, `contrast`, `candidates` or `features`, train again. The tests on drawn plates may still pass with a model that no longer fits, so compare the measurements, update the table in `README.md`, and change `VERSION` in `pipeline.py`. What the researcher sets (`Tuning`) must leave the count as it is while nothing is set, as the model is trained that way.
 - **Zero is a real result.** Do not show it for a plate that has not been counted.
 - **Original photographs are never modified or deleted**, whether in `datasets/` or anywhere else. `petri` works on a copy in its workspace, and removing a photograph deletes only that copy.
-- **The step diagram** at the top of the window has only the steps where the researcher can do something. When you add such a step, add it there.
+- **The step diagram** at the top of the window has only the steps where the researcher can do something. When you add such a step, add it there, and to `Photograph.is_checked`: only what the researcher does may tick a step, never what `petri` did on its own.
 - **Interface text** goes in both languages: see `gui/text.py`. The language can change while the window is open, so give a widget its text with `Texts.show`, or set it in a method that runs again, such as `_refresh`. New error codes also need an entry in `PORTUGUESE_ERRORS`.
 - **Database changes** go in a new numbered file in `storage/migrations/`.
 

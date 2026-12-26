@@ -1,5 +1,7 @@
 """Colors, fonts and the icon. The same on every system, whatever its theme."""
 
+from functools import cache
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication
@@ -114,6 +116,38 @@ def apply_style(app: QApplication) -> None:
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setStyleSheet(STYLE)
     app.setWindowIcon(app_icon())
+
+
+@cache
+def check_icon(checked: bool) -> QIcon:
+    """For a step in the diagram: an empty ring, or a tick once it was checked."""
+    icon = QIcon()
+    for current, state in ((False, QIcon.State.Off), (True, QIcon.State.On)):
+        # The current step is white on green, and the others green on white.
+        ink, paper = QColor("#0b7a6b"), QColor("#ffffff")
+        if current:
+            ink, paper = paper, ink
+        pixmap = QPixmap(72, 72)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(ink, 6))
+        painter.setBrush(ink if checked else Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(QRectF(5, 5, 62, 62))
+        if checked:
+            painter.setPen(
+                QPen(
+                    paper,
+                    9,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                    Qt.PenJoinStyle.RoundJoin,
+                )
+            )
+            painter.drawPolyline([QPointF(21, 37), QPointF(32, 48), QPointF(52, 26)])
+        painter.end()
+        icon.addPixmap(pixmap, QIcon.Mode.Normal, state)
+    return icon
 
 
 def app_icon() -> QIcon:

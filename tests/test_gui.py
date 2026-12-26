@@ -27,7 +27,7 @@ from petri.domain.tuning import Tuning
 from petri.gui import app
 from petri.gui import outline as edits
 from petri.gui.photographs import Library
-from petri.gui.style import apply_style
+from petri.gui.style import apply_style, check_icon
 from petri.gui.text import TEXT, Texts
 from petri.gui.window import MainWindow
 from petri.storage.repository import Repository, parsed_tuning
@@ -925,6 +925,79 @@ def test_a_new_outline_closes_the_count_step(counting):
     QTest.mouseClick(counting.outline_node, LEFT)
     counting._change_outline(Ellipse(60, 40, 45, 30, 0))
     assert steps(counting) == (["outline"], ["outline", "plate"])
+
+
+def ticked(window):
+    """The steps shown as checked, which the box in the panel must agree with."""
+    names = []
+    for name, node in window.nodes.items():
+        if node.toolTip().startswith(TEXT["step_checked"][window.text.portuguese]):
+            names.append(name)
+        shown = node.icon().cacheKey()
+        assert shown == check_icon(name in names).cacheKey()
+    if window.photograph:
+        assert window.checked_box.isVisible()
+        assert window.checked_box.isChecked() == (window.step in names)
+    return names
+
+
+def test_a_change_ticks_its_step(start, automatic, monkeypatch):
+    # petri did everything so far.
+    assert ticked(automatic) == []
+    x, y, _ = COLONIES[0]
+    click(automatic, x, y, RIGHT)
+    assert ticked(automatic) == ["count"]
+    QTest.mouseClick(automatic.plate_node, LEFT)
+    automatic._ignore_mouse(False)
+    assert ticked(automatic) == ["count"]
+    click(automatic, 400, 400)
+    assert ticked(automatic) == ["plate", "count"]
+
+    # Another count has not been checked, but the plate is the same.
+    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
+    QTest.mouseClick(automatic.automatic_button, LEFT)
+    assert ticked(automatic) == ["plate"]
+    QTest.mouseClick(automatic.outline_node, LEFT)
+    automatic._ignore_mouse(False)
+    drag(automatic, at(automatic, 400, 400), at(automatic, 440, 370))
+    assert ticked(automatic) == ["outline", "plate"]
+
+    assert ticked(start()) == ["outline", "plate"]
+    automatic.show_start()
+    assert ticked(automatic) == []
+
+
+def test_undoing_every_correction_unticks_the_count(counting):
+    click(counting, 60, 40)
+    assert ticked(counting) == ["count"]
+    counting.undo.trigger()
+    assert ticked(counting) == []
+
+
+def test_a_step_that_needs_no_change_can_be_ticked(automatic):
+    before = marked(automatic)
+    for name in ("outline", "plate", "count"):
+        QTest.mouseClick(automatic.nodes[name], LEFT)
+        automatic._ignore_mouse(False)
+        # The second click of a double click must not take the tick away.
+        for _ in range(2):
+            click_box(automatic)
+        assert name in ticked(automatic)
+    assert ticked(automatic) == ["outline", "plate", "count"]
+    assert marked(automatic) == before
+    assert automatic.focusWidget() is automatic.canvas
+    QTest.mouseClick(automatic.language_buttons[1], LEFT)
+    assert ticked(automatic) == ["outline", "plate", "count"]
+    automatic._ignore_mouse(False)
+    click_box(automatic)
+    assert ticked(automatic) == ["outline", "plate"]
+
+
+def click_box(window):
+    """Through the window, which may be ignoring the mouse."""
+    box = window.checked_box
+    place = box.mapTo(window, QPoint(10, box.height() // 2))
+    QTest.mouseClick(window.windowHandle(), LEFT, pos=place)
 
 
 # Describing the plate

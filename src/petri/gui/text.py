@@ -28,6 +28,14 @@ TEXT = {
         "Go to the markers. First fit the dish and choose how to count.",
         "Ir para os marcadores. Primeiro ajuste o contorno e escolha como contar.",
     ),
+    "step_checked": ("✓ You checked this step.", "✓ Você já conferiu este passo."),
+    "step_not_checked": ("Not checked yet.", "Ainda não conferido."),
+    "checked": ("I checked this step", "Já conferi este passo"),
+    "checked_hint": (
+        "Shown as a tick in the steps at the top. A change you make ticks it for you.",
+        "Aparece como um sinal de conferido nos passos do topo. Uma alteração sua já o "
+        "marca.",
+    ),
     # First screen
     "intro": (
         "Count colonies in photographs of Petri dishes. Everything stays on this computer.",

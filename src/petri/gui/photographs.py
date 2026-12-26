@@ -37,6 +37,9 @@ from petri.storage.repository import (
 # in the former web interface stay in the database, but nothing lists them.
 PROJECT = "petri desktop"
 
+# The steps the researcher takes part in, in the order of the diagram.
+OUTLINE, PLATE, COUNT = "outline", "plate", "count"
+
 type Entry = tuple[sqlite3.Row, Revision | None]
 
 
@@ -118,7 +121,11 @@ class Library:
 def has_work(entry: Entry) -> bool:
     """Whether anything was saved about a photograph."""
     plate, revision = entry
-    return revision is not None or plate["tuning"] is not None
+    return (
+        revision is not None
+        or plate["tuning"] is not None
+        or plate["tuning_checked"] is not None
+    )
 
 
 class Photograph:
@@ -149,6 +156,34 @@ class Photograph:
         if _version(before) != _version(self.revision):
             self._undone.clear()
 
+    # Steps that the researcher checked
+
+    def is_checked(self, step: str) -> bool:
+        """What the researcher said, or else whether they changed anything there."""
+        if step == OUTLINE:
+            return bool(self.plate["outline_checked"])  # also set by a change
+        if step == PLATE:
+            said, changed = self.plate["tuning_checked"], self.plate["tuning"]
+        elif self.counting:
+            said, changed = self.revision.row["checked"], self.revision.corrections
+        else:
+            return False
+        return bool(changed) if said is None else bool(said)
+
+    def set_checked(self, step: str, checked: bool) -> None:
+        if step == COUNT:
+            self._require_latest()
+            row = self._unfinished().row
+            self.revision = self._repository.check_count(
+                row["id"], row["save_sequence"], checked
+            )
+            return
+        if step == OUTLINE and self.revision is None:
+            # An outline that was found right is worth keeping.
+            self.set_outline(self.outline)
+        column = "outline_checked" if step == OUTLINE else "tuning_checked"
+        self.plate = self._repository.check_plate(self.plate["id"], column, checked)
+
     # Outline
 
     @property
@@ -170,7 +205,11 @@ class Photograph:
         if self.revision and outline == self.revision.roi:
             return
         self._require_latest()
-        self.revision = self._repository.create_revision(self.plate["id"], outline)
+        # Counting saves the proposed outline too, which nobody has checked.
+        adjusted = outline != self.outline
+        plate_id = self.plate["id"]
+        self.revision = self._repository.create_revision(plate_id, outline, adjusted)
+        self.plate, _ = self._repository.plate(plate_id)
         self._undone.clear()
 
     # What the researcher knows about the plate. Only an automatic count uses it, so
