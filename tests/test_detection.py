@@ -9,13 +9,14 @@ import pytest
 from drawn_plate import COLONIES, DISH, draw_plate
 from PIL import Image
 
-from petri.detection.candidates import propose
+from petri.detection.candidates import Candidates, Layer, propose
 from petri.detection.contrast import measure_contrast
-from petri.detection.pipeline import find_colonies, find_dish
-from petri.detection.plate import SIZE, flatten
+from petri.detection.pipeline import _colony, find_colonies, find_dish
+from petri.detection.plate import SIZE, Plate, flatten
 from petri.detection.scoring import Trees
 from petri.detection.selection import select
 from petri.domain.geometry import Ellipse, contains, roi_problem
+from petri.reporting.mask import mask_png
 
 
 @pytest.mark.parametrize(
@@ -51,6 +52,26 @@ def test_every_colony_is_found_where_it_is():
         assert (nearest.x, nearest.y) == pytest.approx((x, y), abs=2)
         area = cv2.contourArea(np.array(nearest.edge, np.float32))
         assert math.sqrt(area / math.pi) == pytest.approx(radius, abs=1.5)
+
+
+def test_the_edge_goes_around_the_whole_region():
+    # Two squares that touch at a corner are one region.
+    labels = np.zeros((SIZE, SIZE), np.int32)
+    labels[10:20, 10:20] = labels[20:28, 20:28] = 1
+    box = np.array([[10, 10, 18, 18]])
+    layer = Layer(4, False, labels, np.array([164]), box, np.array([-1]))
+    plate = Plate(labels, labels > 0, np.eye(2), np.zeros(2))
+    edge = np.array(_colony(Candidates([layer]), 0, plate).edge)
+    assert edge.min(0).tolist() == [10, 10] and edge.max(0).tolist() == [28, 28]
+
+
+def test_a_mask_has_as_many_colonies_as_the_count():
+    photograph = draw_plate()
+    found = find_colonies(photograph, DISH)
+    mask = mask_png(photograph.size, [colony.edge for colony in found])
+    pixels = np.asarray(Image.open(io.BytesIO(mask)))
+    regions, _ = cv2.connectedComponents(pixels)
+    assert regions - 1 == len(COLONIES)
 
 
 def test_an_empty_plate_has_no_colonies():

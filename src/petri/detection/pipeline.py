@@ -50,8 +50,9 @@ def _colony(candidates: Candidates, index: int, plate: Plate) -> Colony:
     y, x = np.nonzero(region)
     center = np.array([[x.mean(), y.mean()]])
     # The edge runs between the pixels inside and those outside. The longest one is the
-    # outer edge, and the others surround holes.
-    edges = find_contours(np.pad(region, 1).astype(float), 0.5)
+    # outer edge, and the others surround holes. "high" keeps pixels that touch at a
+    # corner together, as `candidates` does.
+    edges = find_contours(np.pad(region, 1).astype(float), 0.5, "high")
     longest = max(edges, key=len)[:-1, ::-1].astype(np.float32) - 1
     edge = cv2.approxPolyDP(longest, TOLERANCE, closed=True)[:, 0]
     corner = (left + 0.5, top + 0.5)
