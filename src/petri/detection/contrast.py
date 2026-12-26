@@ -25,8 +25,10 @@ RINGS_FROM, RINGS_FULL = 0.5, 0.6
 # estimate about as far around it as the window above reaches.
 SPOT = 4
 SPOT_REACH = 0.5 * WINDOW * SIZE / SMALL
-# A spot that differs less than this from the agar around it has no color of its own.
+# What differs less than this from the agar has no color of its own. Fewer pixels than
+# in the smallest candidate are noise.
 FAINTEST = 2.5
+FEWEST = 12
 # How closely a pixel must differ from the agar in the same direction as a colony: the
 # cosine of the angle in L, a and b. How strongly it differs does not matter, as small
 # colonies are faint. On labeled photographs 0.8 loses no colonies, and 0.9 does.
@@ -56,7 +58,7 @@ def measure_contrast(
     # After the rings, which would take a crowded edge for one of them.
     agar = _through(agar_spots, plate.lab, agar)
     difference = plate.lab - agar
-    colors = _colors(difference, colony_spots)
+    colors = _colors(difference, colony_spots, FAINTEST)
     difference[~plate.inside] = 0
     distance = np.sqrt((difference**2).sum(2))
     strength = np.linalg.norm(colors, axis=1)
@@ -67,12 +69,17 @@ def measure_contrast(
     return Contrast(distance, difference, agar)
 
 
-def _colors(image: np.ndarray, spots: np.ndarray) -> np.ndarray:
-    """One row for each spot, with the median color around it."""
+def _colors(image: np.ndarray, spots: np.ndarray, faintest: float = 0) -> np.ndarray:
+    """One row for each spot, with the median color around it.
+
+    Pixels up to `faintest` are left out, as a small colony has more agar around it.
+    """
     colors = np.empty((len(spots), 3), np.float32)
     for row, (x, y) in enumerate(np.clip(spots, 0, SIZE - 1).astype(int)):
         around = image[max(0, y - SPOT) : y + SPOT + 1, max(0, x - SPOT) : x + SPOT + 1]
-        colors[row] = np.median(around.reshape(-1, 3), axis=0)
+        around = around.reshape(-1, 3)
+        strong = around[np.linalg.norm(around, axis=1) > faintest]
+        colors[row] = np.median(strong, axis=0) if len(strong) >= FEWEST else 0
     return colors
 
 

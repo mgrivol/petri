@@ -199,7 +199,8 @@ class Photograph:
     @property
     def corrected(self) -> bool:
         """Whether counting again would lose something that a person did."""
-        return bool(self.markers) and (not self.automatic or self.can_undo)
+        by_hand = bool(self.markers) and not self.automatic
+        return by_hand or self.can_undo or self.can_redo
 
     def count_automatically(self) -> None:
         """Find the colonies inside the outline. This starts a new count."""

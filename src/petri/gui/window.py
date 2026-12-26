@@ -1,5 +1,6 @@
 """The main window: a first screen with every photograph, and one for counting."""
 
+import math
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -68,8 +69,10 @@ OUTLINE, PLATE, COUNT = "outline", "plate", "count"
 SLIDERS = {
     "usable": (100, 80, 100),
     "smallest": (1000, round(1000 * Tuning.smallest), 50),
-    "largest": (1000, round(1000 * Tuning.smallest), round(1000 * Tuning.largest)),
+    "largest": (1000, 5, round(1000 * Tuning.largest)),
 }
+# The largest colony is at least this many times the smallest, as no two are the same.
+SIZE_RANGE = 1.5
 # The most common dish. Sizes in millimeters are only a guide.
 DISH_MM = 90
 
@@ -552,7 +555,11 @@ class MainWindow(QMainWindow):
             self.photograph.set_outline(outline)
 
     def _may_discard(self, count: int, reason: str) -> bool:
-        title = self.text.counted("discard_title", count)
+        title = (
+            self.text.counted("discard_title", count)
+            if count
+            else self.text("discard_title_none")
+        )
         return self.confirm(title, self.text(reason))
 
     def _refit_outline(self) -> None:
@@ -583,10 +590,15 @@ class MainWindow(QMainWindow):
         """With one slider at another place. The smallest size pushes the largest one,
         and the other way round.
         """
-        tuning = replace(self.photograph.tuning, **{name: value / SLIDERS[name][0]})
+        steps = SLIDERS[name][0]
+        tuning = replace(self.photograph.tuning, **{name: value / steps})
         if name == "smallest":
-            return replace(tuning, largest=max(tuning.smallest, tuning.largest))
-        return replace(tuning, smallest=min(tuning.smallest, tuning.largest))
+            least = math.ceil(value * SIZE_RANGE) / steps
+            return replace(tuning, largest=max(least, tuning.largest))
+        if name == "largest":
+            most = math.floor(value / SIZE_RANGE) / steps
+            return replace(tuning, smallest=min(most, tuning.smallest))
+        return tuning
 
     def _preview_tuning(self, name: str, value: int) -> None:
         """Follow a slider that is being dragged. It is saved when released."""
@@ -599,8 +611,9 @@ class MainWindow(QMainWindow):
             self.photograph.set_tuning(self._tuned(name, value))
 
     def _reset_tuning(self) -> None:
+        """The sliders only. Spots take work to place, and there is no undo here."""
         with self._saving():
-            self.photograph.set_tuning(Tuning())
+            self.photograph.set_tuning(Tuning(spots=self.photograph.tuning.spots))
 
     def _show_tuning(self, tuning: Tuning) -> None:
         for name, slider in self.sliders.items():
@@ -611,7 +624,7 @@ class MainWindow(QMainWindow):
             if self.text.portuguese:
                 value = value.replace(".", ",")
             self._slider_values[name].setText(value)
-        self.plate_reset_button.setEnabled(tuning != Tuning())
+        self.plate_reset_button.setEnabled(tuning != Tuning(spots=tuning.spots))
 
     def _start_counting(self) -> None:
         with self._saving():

@@ -202,10 +202,22 @@ def test_only_the_colors_of_the_colonies_count():
     assert len(find_colonies(photograph, DISH, both)) == len(COLONIES) + len(green)
 
 
+def test_the_color_of_a_tiny_colony_needs_no_exact_click():
+    tiny = [(200 + 100 * x, 200 + 90 * y, 2) for x in range(5) for y in range(5)]
+    photograph = draw_plate(tiny)
+    drawing = ImageDraw.Draw(photograph)
+    for x, y in ((350, 335), (450, 425), (250, 515)):
+        drawing.circle((x, y), 6, (80, 130, 60))
+    assert len(find_colonies(photograph, DISH)) == len(tiny) + 3
+    beside = Tuning(spots=spots("colony", (402.5, 380)))
+    assert len(find_colonies(photograph, DISH, beside)) == len(tiny)
+
+
 def test_spots_that_say_nothing_change_nothing():
     photograph = draw_plate()
     # Agar taken for a colony, and spots outside an outline that was moved.
-    useless = spots("colony", (400, 400), (20, 20)) + spots("agar", (20, 20))
+    agar = [(400, 400), (200, 380), (600, 350), (350, 600), (480, 380)]
+    useless = spots("colony", *agar, (20, 20)) + spots("agar", (20, 20))
     found = find_colonies(photograph, DISH, Tuning(spots=useless))
     assert found == find_colonies(photograph, DISH)
 

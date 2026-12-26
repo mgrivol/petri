@@ -114,10 +114,14 @@ TEXT = {
         "Aponte para uma colônia para compará-la com os dois círculos brancos. Os "
         "milímetros valem para uma placa de 90 mm.",
     ),
-    "plate_reset": ("Reset", "Restaurar padrão"),
+    "plate_reset": ("Reset sliders", "Restaurar controles"),
     "count_automatically": ("Count automatically", "Contar automaticamente"),
     "count": ("Count by hand", "Contar manualmente"),
     "keep_counting": ("Keep counting", "Continuar contando"),
+    "discard_title_none": (
+        "Discard your corrections?",
+        "Descartar suas correções?",
+    ),
     "discard_title_one": ("Discard 1 marker?", "Descartar 1 marcador?"),
     "discard_title_many": (
         "Discard {count} markers?",
@@ -130,13 +134,13 @@ TEXT = {
         "estão nesta fotografia serão perdidos, e isso não pode ser desfeito.",
     ),
     "discard_automatic_body": (
-        "An automatic count starts from the beginning. The markers already on this "
-        "photograph will be lost, and this cannot be undone.",
-        "Uma contagem automática começa do zero. Os marcadores que já estão nesta "
+        "An automatic count starts from the beginning. The markers and corrections "
+        "on this photograph will be lost, and this cannot be undone.",
+        "Uma contagem automática começa do zero. Os marcadores e as correções desta "
         "fotografia serão perdidos, e isso não pode ser desfeito.",
     ),
-    "discard": ("Discard markers", "Descartar marcadores"),
-    "keep": ("Keep markers", "Manter marcadores"),
+    "discard": ("Discard", "Descartar"),
+    "keep": ("Keep", "Manter"),
     # Counting
     "current_count": ("Current count", "Contagem atual"),
     "autosave": (

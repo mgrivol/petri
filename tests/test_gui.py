@@ -884,22 +884,30 @@ def test_a_slider_is_shown_while_dragged_and_saved_when_released(describing):
     next(dragging)
     assert describing.photograph.tuning.usable == shown
     assert describing.focusWidget() is describing.canvas
+    # Resetting the sliders keeps the spots, which take more work.
+    click(describing, 400, 400)
+    spots = describing.photograph.tuning.spots
     QTest.mouseClick(describing.plate_reset_button, LEFT)
-    assert describing.photograph.tuning == Tuning()
+    assert describing.photograph.tuning == Tuning(spots=spots) and len(spots) == 1
     assert describing.sliders["usable"].value() == 97
     assert not describing.plate_reset_button.isEnabled()
 
 
-def test_the_smallest_size_never_passes_the_largest(describing):
+def test_the_sizes_always_leave_room_for_colonies(describing):
     list(pull_slider(describing, "largest", 20))
     largest = describing.photograph.tuning.largest
     assert largest == pytest.approx(0.02, abs=0.005)
     list(pull_slider(describing, "smallest", 40))
     tuning = describing.photograph.tuning
-    assert tuning.smallest == tuning.largest > largest
+    assert tuning.largest >= 1.5 * tuning.smallest > largest
     list(pull_slider(describing, "largest", 10))
     tuning = describing.photograph.tuning
-    assert tuning.smallest == tuning.largest < largest
+    assert tuning.largest / tuning.smallest > 1.49 and tuning.largest < largest
+    for name, value in (("largest", 0), ("smallest", 50)):
+        list(pull_slider(describing, name, value))
+        tuning = describing.photograph.tuning
+        assert tuning.largest / tuning.smallest > 1.49
+        assert tuning.smallest >= 0.003 and tuning.largest <= 0.17
 
 
 def test_an_untouched_count_can_be_tried_again_with_other_settings(describing):
@@ -911,6 +919,24 @@ def test_an_untouched_count_can_be_tried_again_with_other_settings(describing):
     # The count remembers what it was made with.
     revision = describing.photograph.revision
     assert parsed_tuning(revision.row) == describing.photograph.tuning
+
+
+def test_counting_again_asks_about_every_kind_of_correction(automatic, monkeypatch):
+    questions = []
+
+    def confirm(self, title, body):
+        questions.append(title)
+        return False
+
+    monkeypatch.setattr(MainWindow, "confirm", confirm)
+    for x, y, _ in COLONIES:
+        click(automatic, x, y, RIGHT)
+    automatic._count_automatically()
+    for _ in COLONIES:
+        automatic.undo.trigger()
+    automatic._count_automatically()
+    assert questions == ["Discard your corrections?", "Discard 6 markers?"]
+    assert automatic.redo.isEnabled()
 
 
 # Language
