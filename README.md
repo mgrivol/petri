@@ -1,10 +1,13 @@
 # petri
 
-`petri` is a small local web application that helps a friend's lab count microbial colonies in photographs of Petri dishes. The photographs stay on the computer.
+`petri` is a small application that helps a friend's lab count microbial colonies in photographs of Petri dishes. The photographs stay on the computer.
 
 ## What works today
 
-Create a project, import JPEG or PNG photographs, outline the dish, place markers by hand, and finish the count. Edits are saved automatically, finished counts can be corrected later, and the result can be saved as an annotated image or printed. The interface is in English and Brazilian Portuguese.
+There are two interfaces, both in English and Brazilian Portuguese. Both save every edit automatically.
+
+- **The desktop app** (PySide6) is the new one, meant to replace the web interface. Open a JPEG or PNG photograph, outline the dish, mark colonies by hand and save an annotated image. It follows the language of the system.
+- **The web interface** (React) also has projects, finished counts that can be corrected later, notes and printing.
 
 It has only been run on Linux so far. The lab uses Windows 11.
 
@@ -20,7 +23,13 @@ How to get there is open, including how detection works and how people correct i
 
 ## Running it
 
-You need [uv](https://docs.astral.sh/uv/) and Node.js 24, for example through [fnm](https://github.com/Schniz/fnm).
+The desktop app needs only [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv run petri
+```
+
+The web interface also needs Node.js 24, for example through [fnm](https://github.com/Schniz/fnm):
 
 ```bash
 ./dev.sh
@@ -28,6 +37,6 @@ You need [uv](https://docs.astral.sh/uv/) and Node.js 24, for example through [f
 
 The script installs what is missing, starts the service and the interface, and prints the address to open. Ctrl+C stops both.
 
-Projects are stored in `~/.local/share/petri` on Linux and `%LOCALAPPDATA%\Petri` on Windows. To back them up, close `petri` and copy the `workspace` folder. Set `PETRI_DATA_DIR=.petri-dev` to keep development data separate.
+Both keep their work in `~/.local/share/petri` on Linux and `%LOCALAPPDATA%\Petri` on Windows. The desktop app lists only the photographs opened in it, which the web interface shows as the project "petri desktop". To back up that work, close `petri` and copy the `workspace` folder. Set `PETRI_DATA_DIR=.petri-dev` to keep development data separate.
 
 Commands for tests and other development tasks are in [AGENTS.md](AGENTS.md).

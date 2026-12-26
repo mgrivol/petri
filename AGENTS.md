@@ -20,7 +20,11 @@ uv sync --locked
 npm --prefix frontend ci
 uv run --locked pre-commit install        # once per clone
 
-# Development: both servers, prints the URL, Ctrl+C stops them
+# Desktop app. PETRI_DATA_DIR=.petri-dev keeps development data separate,
+# and LANG=pt_BR.UTF-8 shows it in Portuguese.
+uv run petri
+
+# Web interface: both servers, prints the URL, Ctrl+C stops them
 ./dev.sh
 
 # Checks
@@ -44,9 +48,10 @@ uv run black backend tests/fixtures/make_images.py
 
 ## How it works now
 
-One Python service (FastAPI, Pillow, `sqlite3`) stores everything and serves both `/api` and the compiled React, TypeScript and react-konva interface.
+Two interfaces share the same Python code (Pillow, `sqlite3`) and data folder. The desktop app (PySide6) calls it directly and is meant to replace the web interface, where a FastAPI service serves both `/api` and the compiled React, TypeScript and react-konva code.
 
-- `backend/src/petri/`: `api` (routes, schemas), `domain` (pure rules), `storage` (SQLite, original files), `imaging` (decoding, orientation), `reporting` (annotated image).
+- `backend/src/petri/`: `gui` (desktop app), `api` (routes, schemas), `domain` (pure rules), `storage` (SQLite, original files), `imaging` (decoding, orientation), `reporting` (annotated image).
+- `backend/src/petri/gui/`: `photographs` (opening, counting, saving; no Qt), `outline` (reshaping the outline), `canvas` (drawing and mouse), `window` (screens and dialogs), `text` (both languages).
 - `frontend/src/`: `domain` (pure rules), `state` (stores, autosave), `features` (interface), `i18n` (text), `api` (client, generated types).
 - `frontend/e2e/`: browser tests. `tests/fixtures/`: cases shared by both languages.
 
@@ -54,11 +59,12 @@ Things that are easy to break:
 
 - **Coordinates** refer to the full-size photograph after EXIF rotation, from its top-left corner. See `domain/geometry.py`.
 - **Outline and correction rules exist twice**, in Python and TypeScript. Change both, and the shared fixtures.
-- **Saves** send only the difference and may be retried, so a repeated request must not apply twice. See `state/saveQueue.ts` and `Repository.save_edits`.
+- **Desktop saves** happen before a change is shown, so the window never shows work that a restart would lose. Tests must use a temporary data folder.
+- **Web saves** send only the difference and may be retried, so a repeated request must not apply twice. See `state/saveQueue.ts` and `Repository.save_edits`.
 - **Finished counts are not edited in place.** Correcting one opens a new draft, so an earlier result is never lost.
 - **Zero is a real result.** Do not show it for a plate that has not been counted.
 - **Original photographs are never modified.**
-- **Interface text** goes in both `i18n/en.ts` and `i18n/pt-BR.ts`. New service error codes also need an entry in `ptErrors`.
+- **Interface text** goes in both languages: `gui/text.py` for the desktop app, `i18n/en.ts` and `i18n/pt-BR.ts` for the web. New error codes also need an entry in `PORTUGUESE_ERRORS` and `ptErrors`.
 - **Database changes** go in a new numbered file in `storage/migrations/`.
 - **TypeScript stays on 5.x** because openapi-typescript 7 does not support later versions. Update React, React DOM, Konva and react-konva together.
 
