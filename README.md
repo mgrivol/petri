@@ -4,9 +4,30 @@
 
 ## What works today
 
-A desktop application, in English or Brazilian Portuguese following the language of the system. Open a JPEG or PNG photograph, outline the dish, mark colonies by hand and save an annotated image. Every edit is saved automatically, and past photographs can be reopened to continue counting.
+A desktop application, in English or Brazilian Portuguese following the language of the system. Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
 
 It has only been run on Linux so far. The lab uses Windows 11.
+
+## How well it counts
+
+**An automatic count is a draft to be checked, not a result.** It was measured on 301 photographs that it was not trained on, from two public datasets. Half of the counts are off by no more than the number in the last column:
+
+| Photographs | Marked colonies that are real | Colonies found | Typical error |
+| --- | --- | --- | --- |
+| AGAR, bright background | 98% | 85% | 1 |
+| AGAR, dark background | 97% | 83% | 0 |
+| AGAR, vague background | 97% | 83% | 2 |
+| AGAR, low resolution | 94% | 91% | 1 |
+| AGAR, empty plates | | | 0 |
+| Solymosi, species it was not trained on | 80% | 85% | 8 |
+
+- It has never seen a photograph from the lab. Expect it to do worse there until it has.
+- The more colonies, the larger the error: typically 8 with 51 to 150 colonies, and 33 with 151 to 300.
+- On an overgrown plate the number means nothing, even when it looks reasonable. `petri` does not notice such plates.
+- It does not tell species or contamination apart.
+- The edges of the colonies, and so the mask, are approximate. Nobody has measured them yet.
+
+The detector learned from [AGAR](https://agar.neurosys.com/), which is licensed for non-commercial use only (CC BY-NC 2.0), and from [Solymosi and Nagy (2023)](https://doi.org/10.6084/m9.figshare.22022540.v3).
 
 ## What the lab is after
 
@@ -16,7 +37,7 @@ Researchers want to spend less time counting. They would like:
 - a separate count of contamination;
 - to see and correct anything counted automatically.
 
-How to get there is open, including how detection works and how people correct it. Nothing here is a commitment. Try things, show them to the lab, and change course.
+Only the last one works so far. How to get there is open, including how detection works and how people correct it. Nothing here is a commitment. Try things, show them to the lab, and change course.
 
 ## Running it
 

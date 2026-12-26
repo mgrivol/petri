@@ -6,7 +6,7 @@
 It reads the photographs in datasets/, which are not in the repository, and writes
 src/petri/detection/model.npz. The test photographs are never used for training. The
 test calls only `find_dish` and `find_colonies`, so it also measures a detector with
-different steps. Increase VERSION in pipeline.py with every new model.
+different steps. Change VERSION in pipeline.py with every new model.
 """
 
 import argparse

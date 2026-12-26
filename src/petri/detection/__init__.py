@@ -11,6 +11,6 @@ Each step is a module that knows only what the step before it returns:
     selection   candidates, scores     -> the regions that are counted
 
 `pipeline` is the only module that puts them together, and the only one the rest of
-petri uses. To replace a step, change its line there. After changing `contrast`,
-`candidates` or `features`, train the scoring again: see tools/train_detector.py.
+petri uses. To replace a step, change its line there. After changing `plate`,
+`contrast`, `candidates` or `features`, train again: see tools/train_detector.py.
 """
