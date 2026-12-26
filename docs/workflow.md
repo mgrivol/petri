@@ -2,7 +2,7 @@
 
 [petri](../README.md) / `petri/docs/workflow.md`
 
-This is the intended review workflow. Control names are proposed. The initial trial should establish whether a new user can complete a review without memorizing shortcuts.
+The [interface milestone](requirements.md#interface-milestone) covers manual review and simulation. The [classified workflow](#classified-review) describes the lab's next use case. Control names are proposed. The initial trial should establish whether a new user can complete a review without memorizing shortcuts.
 
 ## Workspace
 
@@ -17,6 +17,8 @@ Allow the side panels to collapse. Keep the active plate, count, source, tool an
 The **EN | PT** switch in the header and on the project page changes the interface language at any time without affecting the open review. This document uses the English control names.
 
 ## Review a plate
+
+These steps and the first count example describe the unclassified interface milestone. Simulation, structured export and the Windows launcher are planned.
 
 1. **Open a project.** Launch `petri` (e.g., from a Windows shortcut or local launcher). Create a project or reopen one. Select photographs or drop them into the plate list. A failed import identifies the file and leaves the others available.
 2. **Inspect the photograph.** Select a plate. Check orientation, fit the image and zoom around the pointer. Use **Display only** controls for brightness and contrast. Add an identifier or notes if useful.
@@ -42,6 +44,20 @@ For a simulated review starting with 12 markers, the inspector should show the f
 
 The final count remains blank until completion. The source stays **Simulated** even when the total returns to 12.
 
+## Classified review
+
+For the [future assisted workflow](design/assisted_colony_review.md), use the same workspace, saving and completion controls. Give the **target total** prominence in the inspector. Keep contamination, uncertainty and all markers visibly distinct.
+
+1. **Describe the plate.** Enter each target species or select a previously used name. Only confirmed distinct names contribute to the number of species. Answer whether contamination is present. No contaminant names are needed.
+2. **Inspect the proposed outline.** Look for a fit to the wrong ring or a missed edge. If the service cannot suggest one, start with the manual tool.
+3. **Confirm the counting area.** Accept, move, resize or rotate the ellipse, or draw it manually. Check peripheral centers before confirming. Keep the photograph without a count if no valid outline can describe the area.
+4. **Inspect the proposed markers.** Check the numbered, color-coded points against the text labels and live counts in the palette. Compare the contamination declaration with the proposal. A mismatch prompts inspection and leaves the points intact. Accept the proposal into a draft or count manually from an empty set with the same palette.
+5. **Check the whole ellipse and complete.** Include unmarked areas. Select a class and click once at a missing center. Move misplaced points, remove duplicates and reclassify wrong labels. Undo and redo each action. Confirm the saved result explicitly or mark it unreviewable.
+
+A point on the ellipse counts. If one point covers two visible objects, move it onto one and add the other with the appropriate class. For a point on writing, remove it if the mark is clearly only ink. Use **Uncertain** if the image is ambiguous. The warning shows how many remain and clears when the last is resolved. It never blocks completion.
+
+In the [worked example](data_model.md#classified-replay-example), completing with 14 markers reports A = 8, B = 4, targets = 12, contamination = 1 and uncertain = 1. Reopening the report preserves the warning. Changing a name or declaration after analysis starts a fresh review, just like changing the ROI. To change one assignment, reclassify that point in a child draft.
+
 ## Interaction conventions
 
 | Action | Visible control | Proposed shortcut |
@@ -59,8 +75,8 @@ Release temporary modes on key release or loss of focus. Restore the previous ov
 | Situation | Expected recovery |
 |---|---|
 | File fails to open | Show the filename, reason and next action. Keep other plates available. |
-| Simulation fails or is cancelled | Retain the active review. Offer retry or manual counting. Never substitute zero. |
-| Result arrives after the image or ROI changed | Identify the originating plate and revision. Leave the current review untouched. |
+| Simulation or analysis fails or is cancelled | Retain the active review. Offer retry or manual counting. Never substitute zero. |
+| Result arrives after the image, ROI or plate inputs changed | Identify the originating plate and revision. Leave the current review untouched. |
 | Save fails | Keep the pending edits visible. Offer **Retry**. Warn before any action that would discard work. |
 | Tab closes or the PC restarts | Relaunch and reopen the project. Show the last committed state and flag interrupted jobs. |
 | Completed count needs correction | Start a new draft from the saved result. Keep the earlier report available under its original revision. |

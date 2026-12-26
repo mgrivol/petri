@@ -1,5 +1,7 @@
 # Decision brief — Reusing a trained colony detector for *petri*
 
+> **Model reuse report** · Archived input to the methodology. The [lab brief](../design/assisted_colony_review.md) governs classified review. See the [developer pipeline](../design/computer_vision_pipeline.md) for the current experiments.
+
 **Recommended action:** evaluate the **WFSR colony-adapted Grounding DINO checkpoint, `colony_gd.pth`, first, using its detector output only**; do not add SAM2 unless masks later become useful. It is the strongest reusable artifact I could substantiate: the checkpoint is publicly reachable, its file identity can be verified, it produces per-colony boxes, it was trained on colony data, and—unusually for this field—it has both an out-of-distribution evaluation on the Makrai smartphone dataset and an independent whole-image benchmark. citeturn447214search0turn447214search8turn722766view0
 
 The **fallback** is the NOVA/Preste YOLOv8s checkpoint, `colony_detector_736_736.onnx`. It is much closer to *petri*'s intended deployment shape—offline ONNX/OpenCV inference, explicit boxes, and a documented Windows 10/11 branch—but independent evidence indicates substantially weaker transfer to unrelated photographs. citeturn953108view0turn647104view0turn722766view0

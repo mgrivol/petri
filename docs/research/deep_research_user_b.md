@@ -1,5 +1,7 @@
 # Start by benchmarking a tiled lightweight object detector against a strong classical watershed baseline on your own smartphone photographs before committing to instance segmentation — State of the Art in Automated Microbial Colony Counting
 
+> **Source report B** · Archived input to the methodology. The [lab brief](../design/assisted_colony_review.md) governs classified review. See the [developer pipeline](../design/computer_vision_pipeline.md) for the current experiments.
+
 ## Executive Summary
 
 **Principal conclusion.** For this project, the best first production-oriented approach is **object detection with native-resolution tiling, explicit dish ROI handling, and human correction**, not a monolithic segmentation pipeline. The strongest directly relevant recent evidence shows that resolution-preserving tiled detection can matter more than detector architecture: on a public 24-species smartphone dataset, YOLOv11n with 640×640 tiled training and Slicing Aided Hyper Inference (SAHI) reached 96.9% mAP@0.5 and 58.2% mAP@0.5:0.95, versus 66.3% mAP@0.5 when the whole high-resolution image was resized to 640×640; however, those results were GPU-measured and remain unvalidated on your target photographs. citeturn619769search0turn619769search2

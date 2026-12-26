@@ -1,5 +1,7 @@
 # Deep Research prompt — Can petri reuse a trained colony detector?
 
+> **Original research prompt** · Archived input to the methodology. The [lab brief](../design/assisted_colony_review.md) governs classified review. See the [developer pipeline](../design/computer_vision_pipeline.md) for the current experiments.
+
 Act as an independent computer vision researcher reviewing reproducibility and software reuse. Use current public sources to answer one decision for the team developing **petri**.
 
 **Which existing trained model, if any, should we evaluate first on our own smartphone photographs before spending time labeling images for training?**

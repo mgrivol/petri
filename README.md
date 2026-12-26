@@ -1,24 +1,26 @@
 # petri
 
-`petri` is a tool for microbial colony counting from Petri dishes photographs. It sits in between a fully automatic program and a manual image labeling software, as local web application for reviewing microbial colony counts in photographs of Petri dishes. A researcher selects the dish, marks points on the image, checks the count and exports a report. The photograph stays on the workstation.
+`petri` is a local web application for reviewing microbial colony counts in photographs of Petri dishes. The photograph stays on the workstation. The lab wants to reduce the time researchers spend counting while keeping every reported item visible and correctable.
 
 **Project status** · Manual review works on Linux: import, dish outline, markers, autosave, completion, annotated image and printed report. CSV and JSON export, simulation and the Windows bundle are not implemented yet. The first milestone covers manual review and simulated results on Windows 11. A real detector requires separate evaluation.
 
-## Intended workflow
+## Intended assisted review
 
-A typical session covers about five smartphone photographs. Researchers should be able to work offline, close `petri` and resume their saved reviews later.
+A typical session covers about five smartphone photographs. The [lab brief](docs/design/assisted_colony_review.md) defines the future workflow.
 
-1. Import photographs and identify each plate.
-2. Fit a circle to the dish. Adjust it to an ellipse when the view is oblique.
-3. Start a manual count or request a clearly labeled simulation for interface testing.
-4. Add, move or remove markers. Check the total and explicitly complete the review.
-5. Print a report or export the annotated image and structured results from the same saved revision.
+1. Open one dish photograph, confirm target species names and declare whether contamination is present.
+2. Inspect the proposed dish ellipse.
+3. Accept, adjust or draw the counting area.
+4. Inspect the numbered, color-coded centers and suggested classifications.
+5. Check the entire area, add, move, remove or reclassify points and explicitly complete the review.
 
-**Simulated markers are test data.** A simulation remains labeled after correction, reopening and export. Real detection requires separate evaluation. An unreviewable image has no numeric result. Only a completed review can report zero.
+The **reviewed target total** is the sum of counts for the named species. Report contamination instances and uncertain markers separately. Uncertainty leaves a visible warning and allows completion. Manual counting remains available. An unreviewable photograph has no final count. Only a completed review can report zero.
+
+**The interface milestone uses unclassified markers.** Researchers place the outline manually, start from an empty set or a fixed simulation, correct points, save and export the chosen revision. Simulations are test data and must stay labeled after correction, reopening and export.
 
 ## Repository guide
 
-The repository root is `petri/`. This index belongs at `petri/README.md`. All links use repository-relative paths.
+Start with the [technical proposal](docs/design/colony_counting_pipeline.md) for the method and the [computer vision pipeline](docs/design/computer_vision_pipeline.md) for stage inputs, algorithms, failure handling and evaluation. The [research synthesis](docs/computer_vision_research_synthesis.md) reviews the evidence and alternatives.
 
 | Repository location | Use it to |
 |---|---|
@@ -31,7 +33,7 @@ The repository root is `petri/`. This index belongs at `petri/README.md`. All li
 | [petri/docs/test_plan.md](docs/test_plan.md) | Trace requirements to tests and run the pilot. |
 | [petri/docs/open_questions.md](docs/open_questions.md) | Identify pending decisions, evidence needed and working assumptions. |
 | [petri/docs/roadmap.md](docs/roadmap.md) | Plan implementation in independently testable milestones. |
-| [petri/datasets/ds_agar/README.md](datasets/ds_agar/README.md) | Review the AGAR microbial colony dataset structure, classes, and annotation schemas. |
+| [Public datasets and evidence limits](docs/computer_vision_research_synthesis.md#73-public-datasets) | Interpret the local AGAR audit and phone-image references. Research datasets are outside Git. |
 
 ## Development and delivery
 
