@@ -6,9 +6,11 @@ Shared instructions for every coding agent working in this repository. Codex and
 
 `petri` is a toy project to help a friend's lab count colonies in photographs of Petri dishes. `README.md` says what works and what the lab is after. Keep solutions small and easy to change.
 
+**The goal is a hybrid tool that assists lab workers, not a method for automated counting.** Do not treat `petri` as research into a new detector, or as an implementation of a published one. Automate as much as possible, and make it easy for the researcher to correct and fine-tune each step. Judge a change by whether it helps them reach a count they trust with less work: better detection is one way, and easier correction is as good. When a step is uncertain, consider asking the researcher before making the algorithm more complex.
+
 **The code and its tests are the only specification.** They record how things work now, not how they must stay. When the user asks for something that contradicts existing behavior, change the behavior and its tests.
 
-**Do not write planning documents.** No requirements, roadmaps, design proposals, decision logs or lists of open questions, unless the user asks for one. Explain a non-obvious choice in a comment next to the code. When a product choice is unclear, ask, or build the simplest version that can be tried and replaced.
+**Do not write planning documents.** No requirements, roadmaps, design proposals, decision logs or lists of open questions, unless the user asks for one. `docs/expert_input.md` is one the user asked for: keep it. Explain a non-obvious choice in a comment next to the code. When a product choice is unclear, ask, or build the simplest version that can be tried and replaced.
 
 ## Commands
 
@@ -46,6 +48,8 @@ A desktop app in Python, built with PySide6, Pillow and `sqlite3`. Detection use
 - `tests/`: `test_gui.py` drives the window with mouse and keyboard. `tests/fixtures/` has the photographs and the cases for the pure rules. `drawn_plate.py` draws a plate with known colonies.
 - `tools/train_detector.py`: trains `detection/model.npz` and measures the whole detector.
 
+**Keep `docs/expert_input.md` current.** It lists every place where the researcher's knowledge could improve the result, and whether the app allows it today. When you add, remove or change a step of the pipeline, or what the researcher can correct, update it in the same change. Add new places you notice, even if nobody is going to build them yet.
+
 Things that are easy to break:
 
 - **Coordinates** refer to the full-size photograph after EXIF rotation, from its top-left corner. See `domain/geometry.py`.
@@ -61,10 +65,11 @@ Things that are easy to break:
 
 - The lab runs Windows 11, possibly offline. Use `pathlib` and UTF-8, and close files before moving or deleting them.
 - Never name a file or folder `aux`, `con`, `prn`, `nul`, `com1`–`com9` or `lpt1`–`lpt9`, with or without an extension: Windows cannot create them.
+- Documents go in `docs/`, except those that tools expect in the root.
 - Markdown file names are lowercase with underscores, except names that tools expect in capitals, such as `README.md`.
 - Python is formatted with Black.
 
-Pre-commit hooks check the last three. Fix what a hook reports; do not bypass it with `--no-verify`.
+Pre-commit hooks check Windows names, Markdown names and Black. Fix what a hook reports; do not bypass it with `--no-verify`.
 
 ## Local datasets
 
