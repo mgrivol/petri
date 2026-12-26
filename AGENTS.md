@@ -12,65 +12,46 @@ Shared instructions for every coding agent working in this repository. Codex and
 
 ## Commands
 
-Run from the repository root. Node 24 comes from fnm; if `node -v` reports 18, put `~/.local/share/fnm/aliases/default/bin` first on `PATH`.
+Run from the repository root.
 
 ```bash
 # Setup
 uv sync --locked
-npm --prefix frontend ci
 uv run --locked pre-commit install        # once per clone
 
-# Desktop app. PETRI_DATA_DIR=.petri-dev keeps development data separate,
+# Run it. PETRI_DATA_DIR=.petri-dev keeps development data separate,
 # and LANG=pt_BR.UTF-8 shows it in Portuguese.
 uv run petri
 
-# Web interface: both servers, prints the URL, Ctrl+C stops them
-./dev.sh
+# Tests. They need no screen.
+uv run --locked pytest
+uv run --locked pytest tests/test_file.py::test_name
 
-# Checks
-uv run --locked pytest backend/tests
-npm --prefix frontend run typecheck
-npm --prefix frontend run api:check      # generated TS types vs. fresh OpenAPI schema
-npm --prefix frontend run test:unit      # Vitest
-npm --prefix frontend run test:e2e       # builds, then Playwright (needs Google Chrome) with a temporary workspace
-
-# After changing an API schema
-npm --prefix frontend run api:generate
-
-# Single tests
-uv run --locked pytest backend/tests/test_file.py::test_name
-npm --prefix frontend run test:unit -- path/to/file.test.ts -t "test name"
-(cd frontend && npx playwright test --project=review -g "marker edits")   # needs a current build
-
-# Format Python
-uv run black backend tests/fixtures/make_images.py
+# Format
+uv run black src tests
 ```
 
 ## How it works now
 
-Two interfaces share the same Python code (Pillow, `sqlite3`) and data folder. The desktop app (PySide6) calls it directly and is meant to replace the web interface, where a FastAPI service serves both `/api` and the compiled React, TypeScript and react-konva code.
+A desktop app in Python, built with PySide6, Pillow and `sqlite3`.
 
-- `backend/src/petri/`: `gui` (desktop app), `api` (routes, schemas), `domain` (pure rules), `storage` (SQLite, original files), `imaging` (decoding, orientation), `reporting` (annotated image).
-- `backend/src/petri/gui/`: `photographs` (opening, counting, saving; no Qt), `outline` (reshaping the outline), `canvas` (drawing and mouse), `window` (screens and dialogs), `text` (both languages).
-- `frontend/src/`: `domain` (pure rules), `state` (stores, autosave), `features` (interface), `i18n` (text), `api` (client, generated types).
-- `frontend/e2e/`: browser tests. `tests/fixtures/`: cases shared by both languages.
+- `src/petri/`: `gui` (the app), `domain` (pure rules), `storage` (SQLite, original files), `imaging` (decoding, orientation), `reporting` (annotated image).
+- `src/petri/gui/`: `app` (startup), `photographs` (opening, counting, saving; no Qt), `outline` (reshaping the outline), `canvas` (drawing and mouse), `window` (screens and dialogs), `style` (colors, icon), `text` (both languages).
+- `tests/`: `test_gui.py` drives the window with mouse and keyboard. `tests/fixtures/` has the photographs and the cases for the pure rules.
 
 Things that are easy to break:
 
 - **Coordinates** refer to the full-size photograph after EXIF rotation, from its top-left corner. See `domain/geometry.py`.
-- **Outline and correction rules exist twice**, in Python and TypeScript. Change both, and the shared fixtures.
-- **Desktop saves** happen before a change is shown, so the window never shows work that a restart would lose. Tests must use a temporary data folder.
-- **Web saves** send only the difference and may be retried, so a repeated request must not apply twice. See `state/saveQueue.ts` and `Repository.save_edits`.
-- **Finished counts are not edited in place.** Correcting one opens a new draft, so an earlier result is never lost.
+- **Saves** happen before a change is shown, so the window never shows work that a restart would lose. Tests must use a temporary data folder.
+- **Existing data folders must keep opening.** A former web interface shared the database, so it can hold other projects, unused columns, and finished counts, which `petri` can no longer make. Those are not edited in place: changing one opens a new draft.
 - **Zero is a real result.** Do not show it for a plate that has not been counted.
 - **Original photographs are never modified.**
-- **Interface text** goes in both languages: `gui/text.py` for the desktop app, `i18n/en.ts` and `i18n/pt-BR.ts` for the web. New error codes also need an entry in `PORTUGUESE_ERRORS` and `ptErrors`.
+- **Interface text** goes in both languages: see `gui/text.py`. New error codes also need an entry in `PORTUGUESE_ERRORS`.
 - **Database changes** go in a new numbered file in `storage/migrations/`.
-- **TypeScript stays on 5.x** because openapi-typescript 7 does not support later versions. Update React, React DOM, Konva and react-konva together.
 
 ## Conventions
 
-- The lab runs Windows 11, possibly offline. Bundle frontend assets (no CDN), use `pathlib` and UTF-8, and close files before moving or deleting them.
+- The lab runs Windows 11, possibly offline. Use `pathlib` and UTF-8, and close files before moving or deleting them.
 - Never name a file or folder `aux`, `con`, `prn`, `nul`, `com1`–`com9` or `lpt1`–`lpt9`, with or without an extension: Windows cannot create them.
 - Markdown file names are lowercase with underscores, except names that tools expect in capitals, such as `README.md`.
 - Python is formatted with Black.
