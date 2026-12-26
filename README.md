@@ -2,6 +2,8 @@
 
 `petri` is a small application that helps a friend's lab count microbial colonies in photographs of Petri dishes. The photographs stay on the computer.
 
+**The goal is a tool that assists the researcher, not a new or better method for counting colonies automatically.** It should automate as much as possible, and make it easy for the researcher to correct and fine-tune each step. Their knowledge of the plate is part of the method, not a fallback for when detection fails. Only some of this is built so far: [expert_input.md](docs/expert_input.md) lists where that knowledge can help, and what the app allows today.
+
 ## What works today
 
 A desktop application, in English or Brazilian Portuguese following the language of the system. Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
