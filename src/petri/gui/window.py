@@ -10,6 +10,7 @@ from pathlib import Path
 
 from PySide6.QtCore import (
     QLibraryInfo,
+    QPoint,
     QSettings,
     QSize,
     QStandardPaths,
@@ -17,6 +18,7 @@ from PySide6.QtCore import (
     QTimer,
     QTranslator,
     Signal,
+    SignalInstance,
 )
 from PySide6.QtGui import (
     QAction,
@@ -37,12 +39,14 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPushButton,
     QScrollArea,
     QSizePolicy,
     QSlider,
     QStackedWidget,
+    QStyledItemDelegate,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -54,7 +58,7 @@ from petri.domain.tuning import SpotKind, Tuning
 from petri.errors import PetriError
 from petri.gui import outline as edits
 from petri.gui.canvas import SPOTS, Canvas
-from petri.gui.photographs import Library, Photograph
+from petri.gui.photographs import Entry, Library, Photograph, has_work
 from petri.gui.style import app_icon
 from petri.gui.text import LANGUAGES, Texts
 
@@ -103,6 +107,8 @@ class MainWindow(QMainWindow):
         self.start = StartPage(text)
         self.start.open_file.connect(self.choose_file)
         self.start.open_plate.connect(self.open_plate)
+        self.start.reset_plate.connect(self._reset_plate)
+        self.start.remove_plate.connect(self._remove_plate)
 
         self._pages = QStackedWidget()
         self._pages.addWidget(self.start)
@@ -375,6 +381,31 @@ class MainWindow(QMainWindow):
         except PROBLEMS as error:
             self.warn(self.text("open_failed"), self.text.problem(error))
         self._pages.setCurrentIndex(0)
+
+    def _reset_plate(self, plate_id: str) -> None:
+        with self._changing_list():
+            entry = self.library.repository.plate(plate_id)
+            title = self.text("reset_title", name=entry[0]["label"])
+            if not has_work(entry) or self.confirm(title, self.text("reset_body")):
+                self.library.reset(plate_id)
+
+    def _remove_plate(self, plate_id: str) -> None:
+        with self._changing_list():
+            plate, _ = self.library.repository.plate(plate_id)
+            title = self.text("remove_title", name=plate["label"])
+            # Always asked: the copy may be the only one left.
+            if self.confirm(title, self.text("remove_body"), "remove"):
+                self.library.remove(plate_id)
+
+    @contextmanager
+    def _changing_list(self) -> Iterator[None]:
+        """Run one change to the photographs, then list them again."""
+        try:
+            yield
+        except PROBLEMS as error:
+            self.warn(self.text("list_failed"), self.text.problem(error))
+        self.show_start()
+        self._ignore_second_click()
 
     def reopen_last(self) -> None:
         """Continue with the photograph that was open when petri was closed."""
@@ -682,17 +713,17 @@ class MainWindow(QMainWindow):
         box.setInformativeText(body)
         box.exec()
 
-    def confirm(self, title: str, body: str) -> bool:
+    def confirm(self, title: str, body: str, accept: str = "discard") -> bool:
         box = QMessageBox(QMessageBox.Icon.Warning, "petri", title, parent=self)
         box.setInformativeText(body)
-        discard = box.addButton(
-            self.text("discard"), QMessageBox.ButtonRole.DestructiveRole
+        accepted = box.addButton(
+            self.text(accept), QMessageBox.ButtonRole.DestructiveRole
         )
         keep = box.addButton(self.text("keep"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(keep)
         box.setEscapeButton(keep)
         box.exec()
-        return box.clickedButton() is discard
+        return box.clickedButton() is accepted
 
     # Window
 
@@ -760,6 +791,8 @@ class Slider(QSlider):
 class StartPage(QWidget):
     open_file = Signal()
     open_plate = Signal(str)
+    reset_plate = Signal(str)
+    remove_plate = Signal(str)
 
     def __init__(self, text: Texts) -> None:
         super().__init__()
@@ -782,50 +815,150 @@ class StartPage(QWidget):
         column.addWidget(self.open_button, 0, center)
         column.addWidget(_label(text, "drop", "muted"), 0, center)
 
-        self.recent = QWidget()
-        recent = QVBoxLayout(self.recent)
-        recent.setContentsMargins(0, 8, 0, 0)
-        recent.addWidget(_label(text, "recent", "heading"))
-        self.plates = QListWidget()
-        self.plates.setViewMode(QListWidget.ViewMode.IconMode)
-        self.plates.setResizeMode(QListWidget.ResizeMode.Adjust)
-        self.plates.setMovement(QListWidget.Movement.Static)
-        self.plates.setIconSize(THUMBNAIL)
-        self.plates.setGridSize(THUMBNAIL + QSize(24, 60))
-        self.plates.setWordWrap(True)
-        self.plates.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-        self.plates.setAcceptDrops(False)  # Leave dropped files to the window.
-        # Enter, or a single click because of the style sheet.
-        self.plates.itemActivated.connect(
-            lambda item: self.open_plate.emit(item.data(Qt.ItemDataRole.UserRole))
+        # Side by side, so that both are in view however many photographs there are.
+        self.plates = PlateList(
+            text,
+            "more_hint",
+            {
+                "reset_plate": self.reset_plate,
+                # Without its work, a photograph is one that was not started.
+                "remove_started": self.reset_plate,
+            },
         )
-        recent.addWidget(self.plates)
-        column.addWidget(self.recent, 100)
-        column.addStretch(1)
+        self.waiting = PlateList(
+            text, "more_waiting_hint", {"remove_plate": self.remove_plate}
+        )
+        sections = QHBoxLayout()
+        sections.setContentsMargins(0, 8, 0, 0)
+        sections.setSpacing(24)
+        for name, plates, share in (
+            ("recent", self.plates, 3),
+            ("waiting", self.waiting, 1),
+        ):
+            plates.open_plate.connect(self.open_plate)
+            section = QVBoxLayout()
+            section.setSpacing(6)
+            section.addWidget(_label(text, name, "heading"))
+            empty = _label(text, f"{name}_empty", "muted", wrap=True)
+            empty.setAlignment(Qt.AlignmentFlag.AlignTop)
+            plates.filled.connect(empty.setHidden)
+            section.addWidget(empty, 1)
+            section.addWidget(plates, 1)
+            sections.addLayout(section, share)
+        column.addLayout(sections, 100)
 
     def show_plates(self, library: Library) -> None:
-        self.plates.clear()
-        for plate, revision in library.recent():
-            started = revision is not None and revision.row["source"] is not None
-            status = (
-                self.text.counted("colonies", len(revision.markers))
-                if started
-                else self.text("not_started")
-            )
-            if plate["id"] not in self._thumbnails:
-                self._thumbnails[plate["id"]] = _thumbnail(library, plate)
-            icon = self._thumbnails[plate["id"]]
-            if not library.images.available(plate["file_ref"]):
-                status = self.text("missing")
-            item = QListWidgetItem(icon, f"{plate['label']}\n{status}")
-            item.setToolTip(plate["label"])
-            item.setData(Qt.ItemDataRole.UserRole, plate["id"])
-            self.plates.addItem(item)
+        started, waiting = library.sections()
+        self.plates.fill([self._item(library, entry) for entry in started])
+        self.waiting.fill([self._item(library, entry) for entry in waiting])
         # The introduction gives way to the photographs once there are any.
-        some = self.plates.count() > 0
-        self.recent.setVisible(some)
+        some = bool(started or waiting)
         self.logo.setVisible(not some)
         self.intro.setVisible(not some)
+
+    def _item(self, library: Library, entry: Entry) -> QListWidgetItem:
+        plate, revision = entry
+        counted = revision is not None and revision.row["source"] is not None
+        status = (
+            self.text.counted("colonies", len(revision.markers))
+            if counted
+            else self.text("not_counted")
+        )
+        if plate["id"] not in self._thumbnails:
+            self._thumbnails[plate["id"]] = _thumbnail(library, plate)
+        icon = self._thumbnails[plate["id"]]
+        if not library.images.available(plate["file_ref"]):
+            status = self.text("missing")
+        item = QListWidgetItem(icon, f"{plate['label']}\n{status}")
+        item.setToolTip(plate["label"])
+        item.setData(Qt.ItemDataRole.UserRole, plate["id"])
+        return item
+
+
+class PlateList(QListWidget):
+    """Photographs to open, each with a menu of what else can be done with it."""
+
+    open_plate = Signal(str)
+    filled = Signal(bool)  # whether there is any photograph
+
+    def __init__(self, text: Texts, hint: str, choices: dict[str, SignalInstance]):
+        super().__init__()
+        self.text = text
+        self._hint = hint
+        self._choices = choices
+        self.setViewMode(QListWidget.ViewMode.IconMode)
+        self.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.setMovement(QListWidget.Movement.Static)
+        self.setIconSize(THUMBNAIL)
+        self.setGridSize(THUMBNAIL + QSize(24, 60))
+        self.setMinimumWidth(self.gridSize().width() + 18)  # and the scroll bar
+        self.setWordWrap(True)
+        self.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.setItemDelegate(CornerButton(self))
+        self.setAcceptDrops(False)  # Leave dropped files to the window.
+        # Enter, or a single click because of the style sheet.
+        self.itemActivated.connect(lambda item: self.open_plate.emit(_plate_id(item)))
+        # A right click, or the menu key.
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._show_menu_at)
+
+    def fill(self, items: list[QListWidgetItem]) -> None:
+        # Stay in place when the list changes while it is on screen.
+        scrolled = self.verticalScrollBar().value() if self.isVisible() else 0
+        self.clear()
+        for item in items:
+            self.addItem(item)
+            more = QToolButton(objectName="more", text="•••")
+            more.setFixedSize(34, 26)
+            more.setToolTip(self.text(self._hint))
+            more.setAccessibleName(self.text(self._hint))
+            more.setCursor(Qt.CursorShape.PointingHandCursor)
+            more.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            more.clicked.connect(partial(self._show_menu_below, item, more))
+            self.setItemWidget(item, more)
+        self.setVisible(bool(items))
+        self.filled.emit(bool(items))
+        self.doItemsLayout()
+        self.verticalScrollBar().setValue(scrolled)
+
+    def _show_menu_at(self, point: QPoint) -> None:
+        if item := self.itemAt(point):
+            self._show_menu(item, self.viewport().mapToGlobal(point))
+
+    def _show_menu_below(self, item: QListWidgetItem, more: QToolButton) -> None:
+        self._show_menu(item, more.mapToGlobal(more.rect().bottomLeft()))
+
+    def _show_menu(self, item: QListWidgetItem, place: QPoint) -> None:
+        self.setCurrentItem(item)
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        for key, chosen in self._choices.items():
+            action = menu.addAction(self.text(key))
+            action.triggered.connect(partial(chosen.emit, _plate_id(item)))
+        menu.popup(place)
+
+    # Qt opens a photograph with any button. On Windows the menu comes only after the
+    # right button is released, when the photograph would already be open.
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() != Qt.MouseButton.RightButton:
+            super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() != Qt.MouseButton.RightButton:
+            super().mouseReleaseEvent(event)
+
+
+class CornerButton(QStyledItemDelegate):
+    """Puts the button of a photograph in its top right corner."""
+
+    def updateEditorGeometry(self, button, option, index) -> None:
+        corner = option.rect.topRight() - QPoint(button.width() + 13, -10)
+        button.move(corner)
+
+
+def _plate_id(item: QListWidgetItem) -> str:
+    return item.data(Qt.ItemDataRole.UserRole)
 
 
 def _thumbnail(library: Library, plate: sqlite3.Row) -> QIcon:

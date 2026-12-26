@@ -132,6 +132,20 @@ class Repository:
             )
             return _one(db, "plates", plate_id)
 
+    def reset_plate(self, plate_id: str) -> None:
+        """Erase everything known about a photograph, except the photograph itself."""
+        with self._db.write() as db:
+            _erase_revisions(db, plate_id)
+            db.execute(
+                "UPDATE plates SET tuning = NULL, notes = '', reset_at = ? WHERE id = ?",
+                (_now(), plate_id),
+            )
+
+    def delete_plate(self, plate_id: str) -> None:
+        with self._db.write() as db:
+            _erase_revisions(db, plate_id)
+            db.execute("DELETE FROM plates WHERE id = ?", (plate_id,))
+
     # Revisions
 
     def revision(self, revision_id: str) -> Revision:
@@ -250,6 +264,16 @@ def _require_valid(db: sqlite3.Connection, plate_id: str, roi: Ellipse) -> None:
             f"roi_{problem}",
             "The outline is not a valid ellipse inside the image.",
         )
+
+
+def _erase_revisions(db: sqlite3.Connection, plate_id: str) -> None:
+    for table in ("receipts", "corrections"):
+        db.execute(
+            f"""DELETE FROM {table} WHERE revision_id IN
+                (SELECT id FROM revisions WHERE plate_id = ?)""",
+            (plate_id,),
+        )
+    db.execute("DELETE FROM revisions WHERE plate_id = ?", (plate_id,))
 
 
 def _latest(db: sqlite3.Connection, plate_id: str) -> Revision | None:

@@ -76,6 +76,18 @@ QListWidget::item { padding: 6px; border: 1px solid transparent; border-radius: 
 QListWidget::item:hover { background: #e6f4f1; }
 QListWidget::item:selected { color: #212529; border-color: #0b7a6b; background: #e6f4f1; }
 
+QToolButton#more {
+    padding: 0;
+    border-color: #ced4da;
+    border-radius: 13px;
+    font-size: 9px;
+}
+QToolButton#more:hover { border-color: #0b7a6b; background: #e6f4f1; }
+
+QMenu { background: #ffffff; border: 1px solid #ced4da; padding: 4px; }
+QMenu::item { padding: 7px 18px; border-radius: 4px; }
+QMenu::item:selected { background: #e6f4f1; }
+
 QScrollBar:vertical { width: 12px; background: transparent; }
 QScrollBar::handle:vertical {
     min-height: 32px;

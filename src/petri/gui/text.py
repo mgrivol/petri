@@ -39,7 +39,36 @@ TEXT = {
         "Ou solte um arquivo JPEG ou PNG em qualquer lugar desta janela.",
     ),
     "recent": ("Continue where you left off", "Continue de onde parou"),
-    "not_started": ("Not started", "Não iniciada"),
+    "recent_empty": (
+        "The photographs you open appear here.",
+        "As fotografias que você abrir aparecem aqui.",
+    ),
+    "waiting": ("Not started yet", "Ainda não iniciadas"),
+    "waiting_empty": (
+        "The photographs you reset appear here.",
+        "As fotografias que você redefinir aparecem aqui.",
+    ),
+    "not_counted": ("Not counted yet", "Ainda sem contagem"),
+    "more_hint": ("Reset or remove", "Redefinir ou remover"),
+    "more_waiting_hint": ("Remove", "Remover"),
+    "reset_plate": ("Reset photograph", "Redefinir fotografia"),
+    "remove_started": ("Remove from this list", "Remover desta lista"),
+    "remove_plate": ("Remove from petri", "Remover do petri"),
+    "reset_title": ("Erase all work on {name}?", "Apagar todo o trabalho em {name}?"),
+    "reset_body": (
+        "The outline, the description of the plate and all markers will be lost, and "
+        "this cannot be undone. The photograph itself moves to “Not started yet”.",
+        "O contorno, a descrição da placa e todos os marcadores serão perdidos, e isso "
+        "não pode ser desfeito. A fotografia em si vai para “Ainda não iniciadas”.",
+    ),
+    "remove_title": ("Remove {name} from petri?", "Remover {name} do petri?"),
+    "remove_body": (
+        "petri deletes its own copy of the photograph. The file it was opened from is "
+        "not touched.",
+        "O petri apaga a própria cópia da fotografia. O arquivo de onde ela foi aberta "
+        "não é alterado.",
+    ),
+    "remove": ("Remove", "Remover"),
     "missing": ("Photograph missing", "Fotografia ausente"),
     "colonies_one": ("1 colony", "1 colônia"),
     "colonies_many": ("{count} colonies", "{count} colônias"),
@@ -199,6 +228,10 @@ TEXT = {
         "Não foi possível abrir a fotografia",
     ),
     "save_failed": ("The change was not saved", "A alteração não foi salva"),
+    "list_failed": (
+        "The photograph could not be reset or removed",
+        "Não foi possível redefinir ou remover a fotografia",
+    ),
     "save_failed_body": (
         "{problem}\n\nThe window shows the last saved version.",
         "{problem}\n\nA janela mostra a última versão salva.",

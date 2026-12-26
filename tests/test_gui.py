@@ -16,6 +16,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
+    QLabel,
     QMessageBox,
     QScrollArea,
     QWidget,
@@ -42,7 +43,7 @@ BLUE, PINK, CYAN = (0, 0, 255), (255, 110, 224), (79, 227, 255)
 def start(qtbot, qapp, settings, monkeypatch):
     """Open the application on the test's own data folder, as often as needed."""
 
-    def unexpected(self, title, body):
+    def unexpected(self, title, body, *_):
         pytest.fail(f"Unexpected warning: {title} {body}")
 
     monkeypatch.setattr(MainWindow, "warn", unexpected)
@@ -412,6 +413,114 @@ def test_a_file_can_be_dropped_anywhere(counting):
     click(counting, 60, 40)
     drop(counting)
     assert shown_count(counting) == "1"
+
+
+# Resetting and removing photographs
+
+
+def names(plates):
+    return [plates.item(row).toolTip() for row in range(plates.count())]
+
+
+def choose(plates, name):
+    """Click a photograph's button, then a line of the menu that it opens."""
+    QTest.mouseClick(plates.itemWidget(plates.item(0)), LEFT)
+    menu = QApplication.activePopupWidget()
+    action = next(action for action in menu.actions() if action.text() == name)
+    QTest.mouseClick(menu, LEFT, pos=menu.actionGeometry(action).center())
+
+
+@pytest.mark.parametrize("choice", ["Reset photograph", "Remove from this list"])
+def test_a_photograph_is_reset_and_then_removed(start, counting, monkeypatch, choice):
+    asked = []
+
+    def confirm(self, title, body, *_):
+        asked.append(title)
+        return answer
+
+    monkeypatch.setattr(MainWindow, "confirm", confirm)
+    page, photograph = counting.start, "orientation_6.jpg"
+    click(counting, 60, 40)
+    counting.show_start()
+    assert (names(page.plates), names(page.waiting)) == ([photograph], [])
+
+    answer = False
+    choose(page.plates, choice)
+    assert "1 colony" in page.plates.item(0).text()
+    answer = True
+    choose(page.plates, choice)
+    assert (names(page.plates), names(page.waiting)) == ([], [photograph])
+    assert asked == [f"Erase all work on {photograph}?"] * 2
+
+    again = start().start
+    assert (names(again.plates), names(again.waiting)) == ([], [photograph])
+
+    answer = False
+    choose(page.waiting, "Remove from petri")
+    assert names(page.waiting) == [photograph]
+    answer = True
+    choose(page.waiting, "Remove from petri")
+    assert (names(page.plates), names(page.waiting)) == ([], [])
+    assert asked[2:] == [f"Remove {photograph} from petri?"] * 2
+
+
+def test_a_reset_photograph_can_be_started_again(window):
+    window.open_file(IMAGES / "orientation_6.jpg")
+    window.show_start()
+    page = window.start
+    choose(page.plates, "Reset photograph")  # nothing to lose, so nothing to confirm
+    QTest.qWait(QApplication.doubleClickInterval() + 50)
+    waiting = page.waiting
+    place = waiting.visualItemRect(waiting.item(0)).center()
+    QTest.mouseClick(waiting.viewport(), LEFT, pos=place)
+    assert window.photograph and window.step == "outline"
+    window.show_start()
+    assert names(page.waiting) == ["orientation_6.jpg"]
+
+    window.open_plate(waiting.item(0).data(Qt.ItemDataRole.UserRole))
+    QTest.mouseClick(window.start_button, LEFT)
+    window.show_start()
+    assert names(page.plates) == ["orientation_6.jpg"] and not names(page.waiting)
+
+
+def test_a_right_click_opens_the_menu_and_not_the_photograph(window):
+    window.open_file(IMAGES / "orientation_6.jpg")
+    window.show_start()
+    plates = window.start.plates
+    place = plates.visualItemRect(plates.item(0)).center()
+    QTest.mouseClick(plates.viewport(), RIGHT, pos=place)
+    assert window.photograph is None
+    plates.customContextMenuRequested.emit(place)
+    menu = QApplication.activePopupWidget()
+    assert len(menu.actions()) == 2
+    menu.close()
+
+
+def test_both_sections_are_always_shown(window):
+    def headings():
+        labels = window.start.findChildren(QLabel, "heading")
+        return [label.text() for label in labels if label.isVisible()]
+
+    both = ["Continue where you left off", "Not started yet"]
+    assert headings() == both
+    window.open_file(IMAGES / "orientation_6.jpg")
+    window.show_start()
+    assert headings() == both
+
+
+def test_a_photograph_that_cannot_be_removed_is_reported(window, monkeypatch):
+    def in_use(*_):
+        raise PermissionError("in use")
+
+    warnings = []
+    monkeypatch.setattr(MainWindow, "warn", lambda self, *text: warnings.append(text))
+    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
+    monkeypatch.setattr(Library, "remove", in_use)
+    window.library.reset(window.library.add(IMAGES / "orientation_6.jpg"))
+    window.show_start()
+    choose(window.start.waiting, "Remove from petri")
+    assert len(warnings) == 1 and "in use" in warnings[0][1]
+    assert names(window.start.waiting) == ["orientation_6.jpg"]
 
 
 def test_a_count_changed_elsewhere_is_reloaded(counting, monkeypatch):

@@ -2,6 +2,7 @@
 
 import sqlite3
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from conftest import IMAGES, OUTLINE, finish
@@ -142,6 +143,7 @@ def test_a_data_folder_from_before_automatic_counts_opens(settings, draft):
            ALTER TABLE revisions DROP COLUMN shapes;
            ALTER TABLE revisions DROP COLUMN tuning;
            ALTER TABLE plates DROP COLUMN tuning;
+           ALTER TABLE plates DROP COLUMN reset_at;
            PRAGMA user_version = 1;""")
     connection.close()
 
@@ -191,6 +193,79 @@ def test_what_is_known_about_a_plate_is_saved_with_it(settings, photograph):
     assert again.tuning.spots[0].id == spot
     again.remove_spot(again.tuning.spots[0])
     assert again.tuning.places("agar") == []
+
+
+def listed(library):
+    return [[plate["id"] for plate, _ in section] for section in library.sections()]
+
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_a_reset_forgets_everything_but_the_photograph(settings, draft, finished):
+    plate_id = draft.plate["id"]
+    draft.add(60, 40)
+    draft.add_spot("agar", 60, 40)
+    if finished:  # with a later draft that refers to it
+        finish(settings, draft)
+        draft.add(50, 40)
+    library = Library(settings)
+    other = library.add(IMAGES / "orientation_3.jpg")
+    kept = library.open(other)
+    kept.set_outline(OUTLINE)
+    assert listed(library) == [[other, plate_id], []]
+
+    library.reset(plate_id)
+    library = Library(settings)
+    assert listed(library) == [[other], [plate_id]]
+    again = library.open(plate_id)
+    assert again.revision is None and again.tuning == Tuning()
+    assert again.oriented().pixels.size == (120, 80)
+    assert library.open(other).revision == kept.revision
+    connection = sqlite3.connect(settings.workspace / "petri.sqlite3")
+    assert connection.execute("SELECT count(*) FROM corrections").fetchone() == (0,)
+    connection.close()
+
+    # Looking at it changes nothing, but any saved work starts it again.
+    again.add_spot("agar", 60, 40)
+    assert listed(library) == [[plate_id, other], []]
+    library.reset(plate_id)
+    library.open(plate_id).set_outline(OUTLINE)
+    assert listed(library) == [[plate_id, other], []]
+
+
+def test_removing_deletes_only_the_copy(settings, library, tmp_path):
+    source = tmp_path / "datasets" / "plate.jpg"
+    source.parent.mkdir()
+    source.write_bytes((IMAGES / "orientation_1.jpg").read_bytes())
+    before = source.read_bytes(), source.stat().st_mtime_ns
+    plate_id = library.add(source)
+    library.open(plate_id).set_outline(OUTLINE)
+
+    library.reset(plate_id)
+    library.remove(plate_id)
+    assert listed(Library(settings)) == [[], []]
+    assert not list((settings.workspace / "originals").iterdir())
+    assert not list(settings.cache.iterdir())
+    assert (source.read_bytes(), source.stat().st_mtime_ns) == before
+    with refused("not_found"):
+        library.open(plate_id)
+    # It can be opened again, as a new photograph.
+    again = library.add(source)
+    assert listed(library) == [[again], []]
+
+
+def test_a_photograph_that_cannot_be_deleted_stays_listed(library, monkeypatch):
+    def in_use(*args, **kwargs):
+        raise PermissionError("in use")
+
+    plate_id = library.add(IMAGES / "orientation_1.jpg")
+    library.reset(plate_id)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", in_use)
+        with pytest.raises(PermissionError):
+            library.remove(plate_id)
+    assert listed(library) == [[], [plate_id]]
+    library.remove(plate_id)
+    assert listed(library) == [[], []]
 
 
 def test_newer_workspace_is_refused(settings, library):

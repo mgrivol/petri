@@ -37,6 +37,8 @@ from petri.storage.repository import (
 # in the former web interface stay in the database, but nothing lists them.
 PROJECT = "petri desktop"
 
+type Entry = tuple[sqlite3.Row, Revision | None]
+
 
 class Library:
     def __init__(self, settings: Settings) -> None:
@@ -46,15 +48,44 @@ class Library:
         project = projects[-1] if projects else self.repository.create_project(PROJECT)
         self._project_id: str = project["id"]
 
-    def recent(self) -> list[tuple[sqlite3.Row, Revision | None]]:
+    def recent(self) -> list[Entry]:
         """Every photograph, the last one worked on first."""
 
-        def last_change(item: tuple[sqlite3.Row, Revision | None]) -> str:
-            plate, revision = item
-            return revision.row["updated_at"] if revision else plate["created_at"]
+        def last_change(entry: Entry) -> str:
+            plate, revision = entry
+            if revision:
+                return revision.row["updated_at"]
+            return plate["reset_at"] or plate["created_at"]
 
         plates = reversed(self.repository.plates(self._project_id))
         return sorted(plates, key=last_change, reverse=True)
+
+    def sections(self) -> tuple[list[Entry], list[Entry]]:
+        """The photographs to continue with, and those that were not started.
+
+        A photograph that was reset counts as not started until something is saved
+        about it. One that was only opened stays with those to continue.
+        """
+        started, waiting = [], []
+        for entry in self.recent():
+            plate, _ = entry
+            reset = plate["reset_at"] is not None and not has_work(entry)
+            (waiting if reset else started).append(entry)
+        return started, waiting
+
+    def reset(self, plate_id: str) -> None:
+        """Forget everything about a photograph, but keep the photograph."""
+        self.repository.reset_plate(plate_id)
+
+    def remove(self, plate_id: str) -> None:
+        """Delete the copy in the workspace and everything known about it. The file it
+        was copied from is never touched.
+        """
+        plate, _ = self.repository.plate(plate_id)
+        # The file first: if it cannot be deleted, the photograph is still listed and
+        # can be removed again.
+        self.images.discard(plate_id, plate["file_ref"])
+        self.repository.delete_plate(plate_id)
 
     def add(self, path: Path) -> str:
         """Copy a photograph into the workspace, or find the copy made earlier."""
@@ -82,6 +113,12 @@ class Library:
 
     def preview(self, plate: sqlite3.Row) -> Path:
         return self.images.preview(plate["id"], plate["file_ref"], plate["sha256"])
+
+
+def has_work(entry: Entry) -> bool:
+    """Whether anything was saved about a photograph."""
+    plate, revision = entry
+    return revision is not None or plate["tuning"] is not None
 
 
 class Photograph:
