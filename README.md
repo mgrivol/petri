@@ -31,7 +31,7 @@ The repository root is `petri/`. This index belongs at `petri/README.md`. All li
 | [petri/docs/test_plan.md](docs/test_plan.md) | Trace requirements to tests and run the pilot. |
 | [petri/docs/open_questions.md](docs/open_questions.md) | Identify pending decisions, evidence needed and working assumptions. |
 | [petri/docs/roadmap.md](docs/roadmap.md) | Plan implementation in independently testable milestones. |
-| [petri/datasets/dataset_agar/README.md](datasets/dataset_agar/README.md) | Review the AGAR microbial colony dataset structure, classes, and annotation schemas. |
+| [petri/datasets/ds_agar/README.md](datasets/ds_agar/README.md) | Review the AGAR microbial colony dataset structure, classes, and annotation schemas. |
 
 ## Development and delivery
 
