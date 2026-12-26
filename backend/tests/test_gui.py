@@ -3,6 +3,7 @@
 import random
 import re
 import sqlite3
+from pathlib import Path
 from string import Formatter
 
 import pytest
@@ -11,7 +12,7 @@ from PIL import Image, ImageChops
 from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QDropEvent, QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 from petri.domain.geometry import Ellipse, roi_problem
 from petri.gui import outline as edits
@@ -350,6 +351,38 @@ def test_opening_the_same_file_again_continues_the_count(counting):
     assert counting.start.plates.count() == 2
 
 
+def double_click(window, widget, point: QPoint):
+    """Through the window, so that each press goes to whatever is there by then."""
+    QTest.qWait(QApplication.doubleClickInterval() + 50)
+    place = widget.mapTo(window, point)
+    for _ in range(2):
+        QTest.mouseClick(window.windowHandle(), LEFT, pos=place)
+        QTest.qWait(0)
+
+
+def test_a_double_click_does_not_act_on_what_it_opens(counting, monkeypatch):
+    exported = []
+    counting.export_button.clicked.disconnect()
+    counting.export_button.clicked.connect(lambda: exported.append(True))
+    counting.open_file(IMAGES / "orientation_3.jpg")
+    double_click(counting, counting.start_button, counting.start_button.rect().center())
+    assert shown_count(counting) == "0" and not exported
+
+    counting.show_start()
+    plates = counting.start.plates
+    # The second photograph in the list is where the dish appears.
+    double_click(
+        counting, plates.viewport(), plates.visualItemRect(plates.item(1)).center()
+    )
+    assert shown_count(counting) == "0"
+
+    # A moment later the photograph answers to clicks.
+    QTest.qWait(QApplication.doubleClickInterval() + 50)
+    middle = counting.canvas.mapTo(counting, at(counting, 60, 40))
+    QTest.mouseClick(counting.windowHandle(), LEFT, pos=middle)
+    assert shown_count(counting) == "1"
+
+
 def test_a_file_can_be_dropped_anywhere(counting):
     def drop(window):
         window.show_start()
@@ -370,6 +403,59 @@ def test_a_file_can_be_dropped_anywhere(counting):
     click(counting, 60, 40)
     drop(counting)
     assert shown_count(counting) == "1"
+
+
+def test_a_count_changed_elsewhere_is_reloaded(counting, monkeypatch):
+    warnings = []
+    monkeypatch.setattr(MainWindow, "warn", lambda self, *text: warnings.append(text))
+    click(counting, 60, 40)
+    # The web interface confirms another outline and starts counting on it.
+    elsewhere = counting.library.open(counting.photograph.plate["id"])
+    elsewhere.set_outline(Ellipse(60, 40, 40, 30, 0))
+    elsewhere.start_counting()
+    elsewhere.add(50, 40)
+    elsewhere.add(55, 40)
+
+    click(counting, 70, 40)
+    assert len(warnings) == 1 and "changed elsewhere" in warnings[0][1]
+    assert marked(counting) == [(50, 40), (55, 40)]
+    click(counting, 70, 40)
+    assert shown_count(counting) == "3"
+
+    elsewhere.reload()
+    elsewhere.add(60, 50)
+    counting._fit_outline()
+    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
+    drag(counting, at(counting, 60, 30), at(counting, 65, 30))
+    assert len(warnings) == 2 and shown_count(counting) == "4"
+
+
+def test_a_failed_export_keeps_the_earlier_image(counting, tmp_path, monkeypatch):
+    warnings = []
+    monkeypatch.setattr(MainWindow, "warn", lambda self, *text: warnings.append(text))
+    target = tmp_path / "result.png"
+    counting.export_to(target)
+    earlier = target.read_bytes()
+
+    def disk_full(path, content, write=Path.write_bytes):
+        write(path, content[:100])
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(Path, "write_bytes", disk_full)
+    counting.export_to(target)
+    assert len(warnings) == 1
+    assert target.read_bytes() == earlier
+    assert [path.name for path in tmp_path.glob("*.p*")] == ["result.png"]
+
+
+def test_a_click_on_a_notice_only_dismisses_it(qtbot, counting):
+    counting.canvas.zoom(4)
+    counting.canvas.notify("Image saved")
+    notice = counting.canvas._notice
+    for _ in range(2):
+        QTest.mouseClick(counting.canvas, LEFT, pos=notice.geometry().center())
+    qtbot.waitUntil(lambda: not notice.isVisible(), timeout=2000)
+    assert shown_count(counting) == "0"
 
 
 def test_a_failed_save_is_reported_and_not_shown(counting, monkeypatch):

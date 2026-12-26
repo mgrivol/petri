@@ -5,6 +5,7 @@ brings back. A save takes a few milliseconds, even with a thousand markers.
 """
 
 import hashlib
+import os
 import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 from petri.config import Settings
 from petri.domain.corrections import Correction, Marker
 from petri.domain.geometry import Ellipse, contains
+from petri.errors import Conflict
 from petri.gui.outline import first_guess
 from petri.imaging.images import open_oriented
 from petri.reporting.annotate import annotated_png
@@ -107,6 +109,7 @@ class Photograph:
         """Save a different outline. This starts a new, empty count."""
         if self.revision and outline == self.revision.roi:
             return
+        self._require_latest()
         receipt = self._repository.create_revision(new_id(), self.plate["id"], outline)
         self.revision = self._repository.revision(receipt.revision_id)
         self._undone.clear()
@@ -126,6 +129,7 @@ class Photograph:
         if self.revision is None:
             self.set_outline(self.outline)
         if not self.counting:
+            self._require_latest()
             row = self._unfinished().row
             receipt = self._repository.start_manual(
                 new_id(), row["id"], row["save_sequence"]
@@ -174,11 +178,24 @@ class Photograph:
         self._undone.clear()
 
     def _save(self, keep: int, append: Sequence[Correction]) -> None:
+        self._require_latest()
         row = self._unfinished().row
         receipt = self._repository.save_edits(
             new_id(), row["id"], row["save_sequence"], keep, append
         )
         self.revision = self._repository.revision(receipt.revision_id)
+
+    def _require_latest(self) -> None:
+        """Refuse to build on a count that the web interface has since replaced.
+
+        Storage would accept markers on it, but the next start shows only the latest.
+        """
+        _, latest = self._repository.plate(self.plate["id"])
+        if _version(latest) != _version(self.revision):
+            raise Conflict(
+                "stale_sequence",
+                "This count was changed elsewhere since it was opened.",
+            )
 
     def _unfinished(self) -> Revision:
         """A count finished in the web version continues as a new draft."""
@@ -190,7 +207,14 @@ class Photograph:
         return self.revision
 
     def export(self, target: Path) -> None:
-        target.write_bytes(annotated_png(self.oriented(), self.revision))
+        image = annotated_png(self.oriented(), self.revision)
+        # Replace an earlier image only once the new one is complete.
+        partial = target.with_name(f"{target.name}.partial")
+        try:
+            partial.write_bytes(image)
+            os.replace(partial, target)
+        finally:
+            partial.unlink(missing_ok=True)
 
 
 def _version(revision: Revision | None) -> tuple[str, int] | None:

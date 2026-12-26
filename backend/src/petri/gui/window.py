@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, QStandardPaths, Qt, Signal
+from PySide6.QtCore import QSettings, QSize, QStandardPaths, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -74,7 +74,9 @@ class MainWindow(QMainWindow):
         self._pages.addWidget(self._build_work_page())
         self.setCentralWidget(self._pages)
         self.setAcceptDrops(True)
-        self.setMinimumSize(780, 500)
+        self.setMinimumSize(780, 520)
+        self._second_click = QTimer(self, singleShot=True)
+        self._second_click.timeout.connect(lambda: self._ignore_mouse(False))
         self._restore_size()
         self._last_plate = self._memory.value("photograph", "")
         self.show_start()
@@ -239,6 +241,7 @@ class MainWindow(QMainWindow):
         self._set_actions_enabled(True)
         self._pages.setCurrentIndex(1)
         self._refresh()
+        self._ignore_second_click()
         return True
 
     def dragEnterEvent(self, event) -> None:
@@ -314,6 +317,7 @@ class MainWindow(QMainWindow):
     def _fit_outline(self) -> None:
         self.fitting_outline = True
         self._refresh()
+        self._ignore_second_click()
 
     def _change_outline(self, outline: Ellipse) -> None:
         """Save the outline, unless that would discard markers worth keeping."""
@@ -334,6 +338,7 @@ class MainWindow(QMainWindow):
         with self._saving():
             self.photograph.start_counting()
             self.fitting_outline = False
+        self._ignore_second_click()
 
     def export(self) -> None:
         name = Path(self.photograph.plate["filename"]).stem
@@ -377,6 +382,18 @@ class MainWindow(QMainWindow):
         return box.clickedButton() is discard
 
     # Window
+
+    def _ignore_second_click(self) -> None:
+        """Many people double-click everything. The second click must not land on what
+        the first one brought up, where it could add a marker or press a button.
+        """
+        self._ignore_mouse(True)
+        self._second_click.start(QApplication.doubleClickInterval())
+
+    def _ignore_mouse(self, ignore: bool) -> None:
+        self._pages.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, ignore
+        )
 
     def _show_zoom(self) -> None:
         percent = self.canvas.scale * self.canvas.devicePixelRatioF() * 100

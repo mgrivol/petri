@@ -22,7 +22,7 @@ from PySide6.QtGui import (
     QPixmap,
     QTransform,
 )
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from petri.domain.corrections import Marker
 from petri.domain.geometry import Ellipse, contains
@@ -114,9 +114,8 @@ class Canvas(QWidget):
 
         self._notice = QLabel(self)
         self._notice.setObjectName("notice")
-        self._notice.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._notice.hide()
-        self._notice_timer = QTimer(self, singleShot=True, interval=NOTICE_MS)
+        self._notice_timer = QTimer(self, singleShot=True)
         self._notice_timer.timeout.connect(self._notice.hide)
 
     # What is shown
@@ -161,7 +160,7 @@ class Canvas(QWidget):
         self._notice.adjustSize()
         self._place_notice()
         self._notice.show()
-        self._notice_timer.start()
+        self._notice_timer.start(NOTICE_MS)
 
     def _cancel_gesture(self) -> None:
         self._gesture = self._dragged_to = self._reshaped = None
@@ -378,6 +377,12 @@ class Canvas(QWidget):
         if self._gesture or not self._outline:
             return
         point, button = event.position(), event.button()
+        notice = self._notice
+        if notice.isVisible() and notice.geometry().contains(point.toPoint()):
+            # A marker placed under the notice could not be seen. It stays for the
+            # second press of a double click.
+            self._notice_timer.start(QApplication.doubleClickInterval())
+            return
         gesture = Gesture(button, point, self.to_photograph(point))
         editable = not self._overlay_hidden and not self._space
         if button == Qt.MouseButton.RightButton:
