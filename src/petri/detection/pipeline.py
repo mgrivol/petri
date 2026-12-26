@@ -1,0 +1,64 @@
+"""All steps from a photograph to its colonies, in order."""
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+from PIL import Image
+from skimage.measure import find_contours
+
+from petri.detection import dish
+from petri.detection.candidates import Candidates, propose
+from petri.detection.contrast import measure_contrast
+from petri.detection.plate import Plate, flatten
+from petri.detection.scoring import score
+from petri.detection.selection import select
+from petri.domain.corrections import Point
+from petri.domain.geometry import Ellipse
+
+# Saved with every automatic count. Change it whenever the same photograph could give
+# a different one.
+VERSION = "trees-1"
+# How far a simplified edge may be from the real one, in pixels of the plate.
+TOLERANCE = 0.25
+
+
+@dataclass(frozen=True)
+class Colony:
+    x: float
+    y: float
+    edge: tuple[Point, ...]  # corners of a polygon
+
+
+def find_dish(photograph: Image.Image) -> Ellipse | None:
+    """The outline of the dish, or None if it is not clear where it is."""
+    return dish.find_dish(np.asarray(photograph))
+
+
+def find_colonies(photograph: Image.Image, outline: Ellipse) -> list[Colony]:
+    """The colonies inside the outline, in the coordinates of the photograph."""
+    plate = flatten(np.asarray(photograph), outline)
+    contrast = measure_contrast(plate)
+    candidates = propose(contrast)
+    scores = score(candidates, contrast)
+    chosen = select(candidates.parent, candidates.is_piece, scores)
+    return [_colony(candidates, index, plate) for index in chosen]
+
+
+def _colony(candidates: Candidates, index: int, plate: Plate) -> Colony:
+    region, left, top = candidates.region(index)
+    y, x = np.nonzero(region)
+    center = np.array([[x.mean(), y.mean()]])
+    # The edge runs between the pixels inside and those outside. The longest one is the
+    # outer edge, and the others surround holes.
+    edges = find_contours(np.pad(region, 1).astype(float), 0.5)
+    longest = max(edges, key=len)[:-1, ::-1].astype(np.float32) - 1
+    edge = cv2.approxPolyDP(longest, TOLERANCE, closed=True)[:, 0]
+    corner = (left + 0.5, top + 0.5)
+    ((center_x, center_y),) = plate.to_photograph(center + corner)
+    points = plate.to_photograph(edge + corner)
+    return Colony(
+        float(center_x),
+        float(center_y),
+        tuple((round(float(x), 1), round(float(y), 1)) for x, y in points),
+    )

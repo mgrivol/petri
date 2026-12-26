@@ -1,0 +1,139 @@
+"""The detector, on drawn plates. tools/train_detector.py measures it on photographs."""
+
+import io
+import math
+
+import cv2
+import numpy as np
+import pytest
+from drawn_plate import COLONIES, DISH, draw_plate
+from PIL import Image
+
+from petri.detection.candidates import propose
+from petri.detection.contrast import measure_contrast
+from petri.detection.pipeline import find_colonies, find_dish
+from petri.detection.plate import SIZE, flatten
+from petri.detection.scoring import Trees
+from petri.detection.selection import select
+from petri.domain.geometry import Ellipse, contains, roi_problem
+
+
+@pytest.mark.parametrize(
+    "dish, outline",
+    [
+        (DISH, DISH),
+        # Cut off at the left, top and bottom of a photograph of 820 by 780.
+        (Ellipse(380, 385, 400, 400, 0), Ellipse(390, 390, 390, 390, 0)),
+    ],
+    ids=["whole", "cut off"],
+)
+def test_the_outer_edge_of_the_dish_is_found(dish, outline):
+    found = find_dish(draw_plate(dish=dish))
+    assert (found.cx, found.cy, found.rx) == pytest.approx(
+        (outline.cx, outline.cy, outline.rx), abs=3
+    )
+    assert roi_problem(found, 820, 780) is None
+
+
+def test_no_dish_is_invented():
+    assert find_dish(Image.new("RGB", (400, 300), "white")) is None
+    table = Image.new("RGB", (800, 600), "white")
+    for left, top in ((50, 60), (420, 90), (200, 350), (600, 400)):
+        table.paste((60, 90, 120), (left, top, left + 150, top + 100))
+    assert find_dish(table) is None
+
+
+def test_every_colony_is_found_where_it_is():
+    found = find_colonies(draw_plate(), DISH)
+    assert len(found) == len(COLONIES)
+    for x, y, radius in COLONIES:
+        nearest = min(found, key=lambda c: math.hypot(c.x - x, c.y - y))
+        assert (nearest.x, nearest.y) == pytest.approx((x, y), abs=2)
+        area = cv2.contourArea(np.array(nearest.edge, np.float32))
+        assert math.sqrt(area / math.pi) == pytest.approx(radius, abs=1.5)
+
+
+def test_an_empty_plate_has_no_colonies():
+    assert find_colonies(draw_plate([]), DISH) == []
+
+
+def test_only_colonies_inside_the_outline_count():
+    outline = Ellipse(410, 390, 200, 150, 30)
+    found = find_colonies(draw_plate(), outline)
+    assert 0 < len(found) < len(COLONIES)
+    assert all(contains(outline, colony.x, colony.y) for colony in found)
+
+
+def test_a_plate_keeps_the_coordinates_of_the_photograph():
+    photograph = Image.new("RGB", (900, 700), "black")
+    photograph.paste("white", (500, 200, 520, 210))
+    outline = Ellipse(450, 350, 400, 250, 25)
+    plate = flatten(np.asarray(photograph), outline)
+    y, x = np.nonzero(plate.lab[..., 0] > 50)
+    middle = np.array([[x.mean() + 0.5, y.mean() + 0.5]])
+    assert plate.to_photograph(middle)[0] == pytest.approx((510, 205), abs=0.5)
+    rim = np.array([[SIZE / 2, 0], [SIZE, SIZE / 2]], float)
+    for x, y in plate.to_photograph(rim):
+        away = Ellipse(450, 350, 400 * 0.99, 250 * 0.99, 25)
+        assert contains(outline, x, y) or contains(
+            Ellipse(450, 350, 400.1, 250.1, 25), x, y
+        )
+        assert not contains(away, x, y)
+
+
+def test_rings_are_not_contrast():
+    contrast = measure_contrast(flatten(np.asarray(draw_plate([])), DISH))
+    assert np.percentile(contrast.distance, 99.9) < 12
+
+
+def test_candidates_are_nested():
+    contrast = measure_contrast(flatten(np.asarray(draw_plate()), DISH))
+    candidates = propose(contrast)
+    assert len(candidates) > len(COLONIES)
+    assert candidates.is_piece.any()
+    for index, parent in enumerate(candidates.parent):
+        if parent < 0:
+            continue
+        assert parent < index
+        left, top, right, bottom = candidates.box[index]
+        around = candidates.box[parent]
+        assert left >= around[0] and top >= around[1]
+        assert right <= around[2] and bottom <= around[3]
+
+
+# Region 0 contains 1 and 2, and can be cut into 3 and 4. Region 5 is on its own.
+PARENT = np.array([-1, 0, 0, 0, 0, -1])
+IS_PIECE = np.array([False, False, False, True, True, False])
+
+
+@pytest.mark.parametrize(
+    "scores, chosen",
+    [
+        ([0.9, 0.5, 0.5, 0.5, 0.5, 0.2], [0]),
+        ([0.5, 0.8, 0.8, 0.5, 0.5, 0.9], [1, 2, 5]),
+        ([0.5, 0.5, 0.1, 0.8, 0.8, 0.9], [3, 4, 5]),
+        ([0.1, 0.1, 0.1, 0.1, 0.1, 0.1], []),
+    ],
+    ids=["whole", "nested", "pieces", "nothing"],
+)
+def test_the_best_candidates_that_do_not_overlap(scores, chosen):
+    assert select(PARENT, IS_PIECE, np.array(scores)) == chosen
+
+
+def test_trees_are_the_same_after_saving():
+    # One split on the second feature, then one that adds a constant.
+    trees = Trees(
+        base=np.float64(0.5),
+        roots=np.array([0, 3]),
+        feature=np.array([1, 0, 0, 0]),
+        threshold=np.array([2.0, 0, 0, 0]),
+        left=np.array([1, 1, 2, 3]),
+        right=np.array([2, 1, 2, 3]),
+        value=np.array([0, -0.25, 0.25, 0.125]),
+    )
+    rows = np.array([[0, 2.0], [0, 2.1]])
+    assert trees.predict(rows).tolist() == [0.375, 0.875]
+    saved = io.BytesIO()
+    trees.save(saved)
+    saved.seek(0)
+    assert Trees.load(saved).predict(rows).tolist() == [0.375, 0.875]

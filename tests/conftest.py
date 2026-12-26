@@ -6,6 +6,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from drawn_plate import draw_plate
 
 from petri.config import Settings
 from petri.domain.geometry import Ellipse
@@ -57,3 +58,11 @@ def finish(settings, photograph, status="reviewed"):
         )
     connection.close()
     photograph.reload()
+
+
+@pytest.fixture
+def plate_file(tmp_path):
+    """A drawn plate with six colonies, of which two touch."""
+    path = tmp_path / "plate.png"
+    draw_plate().save(path)
+    return path
