@@ -5,7 +5,7 @@ import sqlite3
 import pytest
 from conftest import IMAGES, OUTLINE, finish
 
-from petri.domain.corrections import Correction
+from petri.domain.corrections import Correction, Marker
 from petri.domain.geometry import Ellipse
 from petri.errors import PetriError
 from petri.gui.photographs import Library
@@ -129,6 +129,43 @@ def test_photographs_of_the_web_interface_are_kept_but_not_listed(settings, libr
     again = Library(settings)
     assert [plate["id"] for plate, _ in again.recent()] == [ours]
     assert [plate["id"] for plate, _ in repository.plates(other)] == ["web"]
+
+
+def test_a_data_folder_from_before_automatic_counts_opens(settings, draft):
+    draft.add(60, 40)
+    plate_id, before = draft.plate["id"], draft.markers
+    # Take the database back to how the first version of petri left it.
+    connection = sqlite3.connect(settings.workspace / "petri.sqlite3")
+    connection.executescript("""ALTER TABLE revisions DROP COLUMN detector;
+           ALTER TABLE revisions DROP COLUMN shapes;
+           PRAGMA user_version = 1;""")
+    connection.close()
+
+    photograph = Library(settings).open(plate_id)
+    assert photograph.markers == before and photograph.counting
+    assert not photograph.automatic and photograph.revision.shapes() == {}
+    photograph.add(50, 40)
+    assert len(photograph.markers) == 2
+
+
+def test_an_automatic_count_is_saved_whole(library, settings, photograph):
+    found = {
+        Marker("a", 60.0, 40.0): [(58.0, 38.0), (62.0, 38.0), (60.0, 43.0)],
+        Marker("b", 50.0, 40.0): [(49.0, 39.0), (51.0, 39.0), (50.0, 41.5)],
+    }
+    create = library.repository.create_automatic
+    with refused("roi_outside_image"):
+        create(photograph.plate["id"], Ellipse(60, 40, 61, 38, 0), "test", found)
+    create(photograph.plate["id"], OUTLINE, "test", found)
+
+    again = Library(settings).open(photograph.plate["id"])
+    assert again.automatic and again.counting and not again.can_undo
+    assert again.markers == tuple(found)
+    assert again.revision.shapes() == {m.id: edge for m, edge in found.items()}
+    # A count by hand on another outline has nothing to do with the detector.
+    again.set_outline(Ellipse(60, 40, 40, 38, 0))
+    again.start_counting()
+    assert not again.automatic and again.markers == ()
 
 
 def test_newer_workspace_is_refused(settings, library):

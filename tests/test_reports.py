@@ -6,8 +6,10 @@ import sqlite3
 
 import pytest
 from conftest import IMAGES, OUTLINE, finish
+from drawn_plate import DISH
 from PIL import Image, ImageChops
 
+from petri.detection.pipeline import VERSION
 from petri.domain.geometry import Ellipse
 from petri.gui.photographs import Library
 from petri.imaging.images import open_oriented
@@ -90,6 +92,16 @@ def test_captions(settings, draft):
     assert caption(draft.revision)[0] == "Manual count | Reviewed - final count 0"
     finish(settings, draft, "unreviewable")
     assert caption(draft.revision)[0] == "Manual count | Unreviewable - no count"
+
+
+def test_caption_of_an_automatic_count(library, plate_file):
+    photograph = library.open(library.add(plate_file))
+    photograph.set_outline(DISH)
+    photograph.count_automatically()
+    source = f"Automatic count ({VERSION})"
+    assert caption(photograph.revision)[0].startswith(f"{source} | Draft")
+    photograph.add(400, 400)
+    assert caption(photograph.revision)[0].startswith(f"{source}, corrected by hand |")
 
 
 def test_simulated_source_and_shapes(settings, draft):

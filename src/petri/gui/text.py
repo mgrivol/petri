@@ -43,15 +43,22 @@ TEXT = {
     # Fitting the outline
     "outline_title": ("Fit the dish", "Ajuste o contorno à placa"),
     "outline_help": (
-        "<p>Drag the yellow outline over the dish and resize it with the handles.</p>"
+        "<p>The yellow outline must follow the outer edge of the dish. Drag it into "
+        "place and resize it with the handles.</p>"
         "<p>Side handles stretch it into an ellipse; the round handle at the top rotates it.</p>"
         "<p>Only colonies inside the outline can be marked.</p>",
-        "<p>Arraste o contorno amarelo até a placa e redimensione-o pelas alças.</p>"
+        "<p>O contorno amarelo deve seguir a borda externa da placa. Arraste-o até o "
+        "lugar e redimensione-o pelas alças.</p>"
         "<p>As alças laterais o esticam em uma elipse; a alça redonda no topo o gira.</p>"
         "<p>Só é possível marcar colônias dentro do contorno.</p>",
     ),
     "outline_reset": ("Reset to circle", "Voltar ao círculo"),
-    "count": ("Count colonies", "Contar colônias"),
+    "dish_not_found": (
+        "The dish was not found. Fit the outline by hand.",
+        "A placa não foi encontrada. Ajuste o contorno manualmente.",
+    ),
+    "count_automatically": ("Count automatically", "Contar automaticamente"),
+    "count": ("Count by hand", "Contar manualmente"),
     "keep_counting": ("Keep counting", "Continuar contando"),
     "discard_title_one": ("Discard 1 marker?", "Descartar 1 marcador?"),
     "discard_title_many": (
@@ -64,6 +71,12 @@ TEXT = {
         "Um contorno diferente inicia uma contagem nova e vazia. Os marcadores que já "
         "estão nesta fotografia serão perdidos, e isso não pode ser desfeito.",
     ),
+    "discard_automatic_body": (
+        "An automatic count starts from the beginning. The markers already on this "
+        "photograph will be lost, and this cannot be undone.",
+        "Uma contagem automática começa do zero. Os marcadores que já estão nesta "
+        "fotografia serão perdidos, e isso não pode ser desfeito.",
+    ),
     "discard": ("Discard markers", "Descartar marcadores"),
     "keep": ("Keep markers", "Manter marcadores"),
     # Counting
@@ -71,6 +84,12 @@ TEXT = {
     "autosave": (
         "Everything is saved automatically.",
         "Tudo é salvo automaticamente.",
+    ),
+    "automatic_note": (
+        "<p><b>Counted automatically. Check it.</b> Small or crowded colonies may be "
+        "missing. On an overgrown plate the number means nothing.</p>",
+        "<p><b>Contagem automática. Confira.</b> Colônias pequenas ou muito próximas "
+        "podem faltar. Em uma placa tomada por colônias, o número não significa nada.</p>",
     ),
     "count_help": (
         "<p><b>Click</b> a colony to mark it.</p>"
@@ -89,6 +108,14 @@ TEXT = {
     "change_outline": ("Change outline", "Alterar contorno"),
     "export": ("Save annotated image…", "Salvar imagem anotada…"),
     "export_name": ("{name} count", "{name} contagem"),
+    "export_mask": ("Save colony mask…", "Salvar máscara das colônias…"),
+    "mask_hint": (
+        "A black and white image of the colonies with a blue edge. Colonies marked by "
+        "hand are not in it.",
+        "Uma imagem em preto e branco das colônias com borda azul. As colônias marcadas "
+        "manualmente não aparecem nela.",
+    ),
+    "mask_name": ("{name} mask", "{name} máscara"),
     # Notices
     "outside": (
         "That point is outside the outline.",

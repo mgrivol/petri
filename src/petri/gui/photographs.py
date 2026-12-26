@@ -10,13 +10,17 @@ import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
 
+from PIL import Image
+
 from petri.config import Settings
+from petri.detection import pipeline as detector
 from petri.domain.corrections import Correction, Marker
 from petri.domain.geometry import Ellipse, contains
 from petri.errors import PetriError
 from petri.gui.outline import first_guess
 from petri.imaging.images import open_oriented
 from petri.reporting.annotate import annotated_png
+from petri.reporting.mask import mask_png
 from petri.storage.database import Database
 from petri.storage.images import ImageStore
 from petri.storage.repository import FROZEN, Repository, Revision, new_id
@@ -83,6 +87,8 @@ class Photograph:
         self.plate, self.revision = repository.plate(plate_id)
         self.size: tuple[int, int] = (self.plate["width"], self.plate["height"])
         self._undone: list[Correction] = []
+        # Shown until there is something saved.
+        self._proposed = first_guess(self.size)
 
     def oriented(self):
         """The full-size photograph, with its rotation applied."""
@@ -102,7 +108,13 @@ class Photograph:
 
     @property
     def outline(self) -> Ellipse:
-        return self.revision.roi if self.revision else first_guess(self.size)
+        return self.revision.roi if self.revision else self._proposed
+
+    def find_dish(self, pixels: Image.Image) -> bool:
+        """Propose the outline of the dish, or a first guess if it is not found."""
+        found = detector.find_dish(pixels)
+        self._proposed = found or first_guess(self.size)
+        return found is not None
 
     def set_outline(self, outline: Ellipse) -> None:
         """Save a different outline. This starts a new, empty count."""
@@ -132,6 +144,23 @@ class Photograph:
             self.revision = self._repository.start_manual(
                 row["id"], row["save_sequence"]
             )
+
+    @property
+    def automatic(self) -> bool:
+        return self.revision is not None and self.revision.automatic
+
+    def count_automatically(self) -> None:
+        """Find the colonies inside the outline. This starts a new count."""
+        self._require_latest()
+        outline = self.outline
+        colonies = detector.find_colonies(self.oriented().pixels, outline)
+        self.revision = self._repository.create_automatic(
+            self.plate["id"],
+            outline,
+            detector.VERSION,
+            {Marker(new_id(), colony.x, colony.y): colony.edge for colony in colonies},
+        )
+        self._undone.clear()
 
     def add(self, x: float, y: float) -> str | None:
         """Return the new marker's ID, or None for a point outside the outline."""
@@ -201,15 +230,23 @@ class Photograph:
             self.revision = self._repository.correct_revision(self.revision.row["id"])
         return self.revision
 
+    # Files for the lab
+
     def export(self, target: Path) -> None:
-        image = annotated_png(self.oriented(), self.revision)
-        # Replace an earlier image only once the new one is complete.
-        partial = target.with_name(f"{target.name}.partial")
-        try:
-            partial.write_bytes(image)
-            os.replace(partial, target)
-        finally:
-            partial.unlink(missing_ok=True)
+        _write(target, annotated_png(self.oriented(), self.revision))
+
+    def export_mask(self, target: Path) -> None:
+        _write(target, mask_png(self.size, self.revision.shapes().values()))
+
+
+def _write(target: Path, image: bytes) -> None:
+    """Replace an earlier image only once the new one is complete."""
+    partial = target.with_name(f"{target.name}.partial")
+    try:
+        partial.write_bytes(image)
+        os.replace(partial, target)
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def _version(revision: Revision | None) -> tuple[str, int] | None:

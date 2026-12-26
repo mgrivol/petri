@@ -7,7 +7,7 @@ answers with `show_work`.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from PIL import Image
@@ -20,11 +20,12 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QPixmap,
+    QPolygonF,
     QTransform,
 )
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
-from petri.domain.corrections import Marker
+from petri.domain.corrections import Marker, Point
 from petri.domain.geometry import Ellipse, contains
 from petri.gui import outline as edits
 
@@ -34,6 +35,7 @@ SHADE = QColor(0, 0, 0, 90)
 HALO = QColor(0, 0, 0, 190)
 OUTLINE = QColor("#ffe45c")
 MARKER = QColor("#ff6ee0")
+SHAPE = QColor("#4fe3ff")
 SELECTED = QColor("#ffffff")
 
 # Sizes in screen pixels, whatever the zoom.
@@ -102,6 +104,7 @@ class Canvas(QWidget):
 
         self._outline: Ellipse | None = None
         self._markers: Sequence[Marker] = ()
+        self._shapes: list[QPolygonF] = []  # in the photograph's own coordinates
         self._fitting_outline = False
         self.selected: str | None = None
 
@@ -142,10 +145,15 @@ class Canvas(QWidget):
         self.fit()
 
     def show_work(
-        self, outline: Ellipse, markers: Sequence[Marker], fitting_outline: bool
+        self,
+        outline: Ellipse,
+        markers: Sequence[Marker],
+        fitting_outline: bool,
+        shapes: Iterable[Sequence[Point]] = (),
     ) -> None:
         self._outline = outline
         self._markers = markers
+        self._shapes = [QPolygonF([QPointF(x, y) for x, y in edge]) for edge in shapes]
         self._fitting_outline = fitting_outline
         self._cancel_gesture()
         if self._fitted:
@@ -241,6 +249,7 @@ class Canvas(QWidget):
         self._draw_photograph(painter)
         if self._outline and not self._overlay_hidden:
             self._draw_outline(painter, self._reshaped or self._outline)
+            self._draw_shapes(painter)
             self._draw_markers(painter)
 
     def _draw_photograph(self, painter: QPainter) -> None:
@@ -303,6 +312,17 @@ class Canvas(QWidget):
             painter.drawRoundedRect(square, 2, 2)
             painter.restore()
         painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    def _draw_shapes(self, painter: QPainter) -> None:
+        # One by one: a single path with a thousand colonies takes a second to draw.
+        window = QRectF(self.rect())
+        place = QTransform(self.scale, 0, 0, self.scale, self._x, self._y)
+        shapes = [place.map(shape) for shape in self._shapes]
+        shapes = [s for s in shapes if s.boundingRect().intersects(window)]
+        for pen in (QPen(HALO, 3.5), QPen(SHAPE, 1.5)):
+            painter.setPen(pen)
+            for shape in shapes:
+                painter.drawPolygon(shape)
 
     def _draw_markers(self, painter: QPainter) -> None:
         arm = self._marker_arm()

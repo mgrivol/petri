@@ -8,6 +8,7 @@ from string import Formatter
 
 import pytest
 from conftest import IMAGES, finish
+from drawn_plate import COLONIES, DISH, draw_plate
 from PIL import Image, ImageChops
 from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QTimer, QUrl
 from PySide6.QtGui import QDropEvent, QWheelEvent
@@ -27,7 +28,7 @@ LEFT, RIGHT = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton
 MIDDLE = Qt.MouseButton.MiddleButton
 # Center of the blue landmark in every fixture photograph, in its own coordinates.
 LANDMARK = (30.5, 60.5)
-BLUE, PINK = (0, 0, 255), (255, 110, 224)
+BLUE, PINK, CYAN = (0, 0, 255), (255, 110, 224), (79, 227, 255)
 
 
 @pytest.fixture
@@ -526,6 +527,108 @@ def test_a_count_finished_in_the_web_interface_continues_in_a_new_draft(
     click(again, 70, 40)
     assert shown_count(again) == "2"
     assert len(counting.library.repository.revision(finished).markers) == 1
+
+
+# Automatic counts
+
+
+@pytest.fixture
+def automatic(window, plate_file):
+    """A drawn plate, counted automatically."""
+    window.open_file(plate_file)
+    QTest.mouseClick(window.automatic_button, LEFT)
+    window._ignore_mouse(False)
+    return window
+
+
+def test_an_automatic_count_can_be_corrected(start, automatic):
+    assert shown_count(automatic) == str(len(COLONIES))
+    assert automatic.automatic_note.isVisible()
+    x, y, _ = COLONIES[0]
+    click(automatic, x, y, RIGHT)
+    click(automatic, 400, 400)
+    drag(automatic, at(automatic, *COLONIES[1][:2]), at(automatic, 400, 200))
+    before = marked(automatic)
+    # Only the colonies that were found and left alone have a known edge.
+    shapes = automatic.photograph.revision.shapes()
+    assert len(before) == len(COLONIES) and len(shapes) == len(COLONIES) - 2
+
+    again = start()
+    assert marked(again) == before
+    assert again.photograph.revision.shapes() == shapes
+    for _ in range(3):
+        again.undo.trigger()
+    assert len(again.photograph.revision.shapes()) == len(COLONIES)
+    assert not again.undo.isEnabled()
+
+
+def test_the_edge_of_a_colony_is_drawn_around_it(window, tmp_path):
+    draw_plate([(300, 330, 20)]).save(tmp_path / "one.png")
+    window.open_file(tmp_path / "one.png")
+    QTest.mouseClick(window.automatic_button, LEFT)
+    for zoom in (1, 3):
+        window.canvas.zoom(zoom, QPointF(at(window, 300, 330)))
+        expected = window.canvas.to_window(300, 330).toTuple()
+        assert on_screen(window, CYAN) == pytest.approx(expected, abs=4 * zoom)
+
+    window.export_to(tmp_path / "result.png")
+    with Image.open(tmp_path / "result.png") as exported:
+        drawn = center_of(exported.crop((0, 0, 820, 780)), CYAN)
+    assert drawn == pytest.approx((300, 330), abs=2)
+
+
+def test_counting_again_asks_before_discarding_markers(automatic, monkeypatch):
+    click(automatic, 400, 400)
+    before = marked(automatic)
+    automatic._fit_outline()
+    automatic._ignore_mouse(False)
+    for answer in (False, True):
+        monkeypatch.setattr(MainWindow, "confirm", lambda *_: answer)
+        QTest.mouseClick(automatic.automatic_button, LEFT)
+        automatic._ignore_mouse(False)
+        assert (marked(automatic) == before) is not answer
+    assert shown_count(automatic) == str(len(COLONIES))
+
+
+def test_the_mask_has_the_colonies_that_were_found(automatic, tmp_path, monkeypatch):
+    click(automatic, *COLONIES[0][:2], RIGHT)
+    automatic._remember_folder(str(tmp_path / "any"))
+    suggested = []
+
+    def accept():
+        dialog = QApplication.activeModalWidget()
+        suggested.extend(Path(name) for name in dialog.selectedFiles())
+        dialog.accept()
+
+    QTimer.singleShot(100, accept)
+    QTest.mouseClick(automatic.mask_button, LEFT)
+    assert suggested == [tmp_path / "plate mask.png"]
+    with Image.open(suggested[0]) as mask:
+        assert mask.size == automatic.photograph.size
+        assert {value for _, value in mask.getcolors()} == {0, 255}
+        values = [mask.getpixel((x, y)) for x, y, _ in COLONIES]
+        assert values == [0] + [255] * (len(COLONIES) - 1)
+        assert mask.getpixel((400, 400)) == 0
+
+
+def test_a_manual_count_has_no_mask(counting):
+    assert not counting.mask_button.isVisible()
+    assert not counting.automatic_note.isVisible()
+
+
+def test_the_dish_is_proposed_when_a_photograph_is_opened(window, plate_file):
+    window.open_file(plate_file)
+    outline = window.photograph.outline
+    assert (outline.cx, outline.cy, outline.rx) == pytest.approx(
+        (DISH.cx, DISH.cy, DISH.rx), abs=3
+    )
+    assert not window.canvas._notice.isVisible()
+    # Nothing is saved before the user accepts it.
+    assert window.photograph.revision is None and shown_count(window) is None
+
+    window.open_file(IMAGES / "orientation_6.jpg")
+    assert window.photograph.outline == edits.first_guess((120, 80))
+    assert "not found" in window.canvas._notice.text()
 
 
 # Outline

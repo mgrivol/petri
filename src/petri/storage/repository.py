@@ -2,9 +2,10 @@
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from uuid import uuid4
 
 from petri.domain.corrections import (
@@ -30,6 +31,34 @@ class Revision:
     starting: list[Marker]
     corrections: list[Correction]
     markers: tuple[Marker, ...]
+
+    @property
+    def automatic(self) -> bool:
+        return self.row["detector"] is not None
+
+    def shapes(self) -> dict[str, list[Point]]:
+        """The edges of the colonies found automatically, by marker ID.
+
+        A marker that was moved is no longer on the colony it came with.
+        """
+        found = _parsed_shapes(self.row["shapes"])
+        starting = set(self.starting)
+        return {
+            marker.id: found[marker.id]
+            for marker in self.markers
+            if marker in starting and marker.id in found
+        }
+
+
+@lru_cache(maxsize=1)
+def _parsed_shapes(text: str) -> dict[str, list[Point]]:
+    """Read only when needed, as the list of photographs loads every count, and once,
+    as every edit loads the count again.
+    """
+    return {
+        marker_id: [(x, y) for x, y in edge]
+        for marker_id, edge in json.loads(text).items()
+    }
 
 
 def new_id() -> str:
@@ -94,14 +123,30 @@ class Repository:
     def create_revision(self, plate_id: str, roi: Ellipse) -> Revision:
         """Save an outline. Nothing is carried over from earlier revisions."""
         with self._db.write() as db:
-            plate = _one(db, "plates", plate_id)
-            if problem := roi_problem(roi, plate["width"], plate["height"]):
-                raise PetriError(
-                    f"roi_{problem}",
-                    "The outline is not a valid ellipse inside the image.",
-                )
+            _require_valid(db, plate_id, roi)
             return _insert(
                 db, plate_id=plate_id, status="unstarted", roi=json.dumps(asdict(roi))
+            )
+
+    def create_automatic(
+        self,
+        plate_id: str,
+        roi: Ellipse,
+        detector: str,
+        shapes: Mapping[Marker, Sequence[Point]],
+    ) -> Revision:
+        """Save the colonies found automatically as a draft that can be corrected."""
+        with self._db.write() as db:
+            _require_valid(db, plate_id, roi)
+            return _insert(
+                db,
+                plate_id=plate_id,
+                status="draft",
+                source="manual",
+                detector=detector,
+                roi=json.dumps(asdict(roi)),
+                starting_markers=json.dumps([asdict(marker) for marker in shapes]),
+                shapes=json.dumps({m.id: edge for m, edge in shapes.items()}),
             )
 
     def correct_revision(self, revision_id: str) -> Revision:
@@ -176,6 +221,15 @@ def _one(db: sqlite3.Connection, table: str, record_id: str) -> sqlite3.Row:
     if row is None:
         raise PetriError("not_found", f"This {table.removesuffix('s')} does not exist.")
     return row
+
+
+def _require_valid(db: sqlite3.Connection, plate_id: str, roi: Ellipse) -> None:
+    plate = _one(db, "plates", plate_id)
+    if problem := roi_problem(roi, plate["width"], plate["height"]):
+        raise PetriError(
+            f"roi_{problem}",
+            "The outline is not a valid ellipse inside the image.",
+        )
 
 
 def _latest(db: sqlite3.Connection, plate_id: str) -> Revision | None:

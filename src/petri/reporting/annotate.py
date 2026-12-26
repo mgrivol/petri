@@ -22,6 +22,7 @@ OUTLINE_STEPS = 720
 COMPRESS_LEVEL = 3
 
 SOURCES = {"manual": "Manual count", "simulated": "Simulated"}
+AUTOMATIC = "Automatic count"
 
 
 def annotated_png(photograph: OrientedImage, revision: Revision) -> bytes:
@@ -55,8 +56,13 @@ def caption(revision: Revision) -> list[str]:
         "reviewed": f"Reviewed - final count {len(revision.markers)}",
         "unreviewable": "Unreviewable - no count",
     }[row["status"]]
+    source = SOURCES[row["source"]]
+    if revision.automatic:
+        source = f"{AUTOMATIC} ({row['detector']})"
+        if revision.corrections:
+            source += ", corrected by hand"
     return [
-        f"{SOURCES[row['source']]} | {result}",
+        f"{source} | {result}",
         f"Revision {row['id']}, save {row['save_sequence']}",
     ]
 
@@ -73,8 +79,17 @@ def _draw_overlay(image: Image.Image, revision: Revision) -> None:
     for width, color in ((halo, HALO), (line, OUTLINE)):
         draw.line(outline, fill=color, width=width, joint="curve")
 
+    shapes = revision.shapes()
+    for edge in shapes.values():
+        corners = [(x - PIXEL_CENTER, y - PIXEL_CENTER) for x, y in edge]
+        corners += corners[:2]  # close it, with a proper joint at the first corner
+        for width, color in ((halo, HALO), (line, SUGGESTED)):
+            draw.line(corners, fill=color, width=width, joint="curve")
+
     starting_ids = {marker.id for marker in revision.starting}
     for marker in revision.markers:
+        if marker.id in shapes:
+            continue
         x, y = marker.x - PIXEL_CENTER, marker.y - PIXEL_CENTER
         suggested = marker.id in starting_ids
         for width, color in ((halo, HALO), (line, SUGGESTED if suggested else MANUAL)):

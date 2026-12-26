@@ -11,6 +11,8 @@ QToolTip { color: #212529; background: #ffffff; border: 1px solid #ced4da; }
 #toolbar { border-bottom: 1px solid #dee2e6; }
 #panel { border-left: 1px solid #dee2e6; }
 
+#scrolling { border: none; background: #ffffff; }
+
 #title { font-size: 34px; font-weight: 600; }
 #intro { font-size: 16px; }
 #heading { font-size: 17px; font-weight: 600; }

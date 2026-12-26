@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QStackedWidget,
     QToolButton,
@@ -164,17 +165,24 @@ class MainWindow(QMainWindow):
         step.addWidget(_wrapped(text("outline_help")))
         step.addStretch()
         step.addWidget(_button(text("outline_reset"), self._reset_outline))
-        self.start_button = _button(text("count"), self._start_counting, "primary")
+        self.start_button = _button(text("count"), self._start_counting)
         step.addWidget(self.start_button)
+        self.automatic_button = _button(
+            text("count_automatically"), self._count_automatically, "primary"
+        )
+        step.addWidget(self.automatic_button)
         column.addWidget(self.outline_step, 1)
 
         self.count_step = QWidget()
         step = QVBoxLayout(self.count_step)
         step.setContentsMargins(0, 0, 0, 0)
-        step.addWidget(_wrapped(text("count_help")))
-        step.addStretch()
+        self.automatic_note = _wrapped(text("automatic_note"))
+        step.addWidget(_scrolling(self.automatic_note, _wrapped(text("count_help"))))
         self.outline_button = _button(text("change_outline"), self._fit_outline)
         step.addWidget(self.outline_button)
+        self.mask_button = _button(text("export_mask"), self.export_mask)
+        self.mask_button.setToolTip(text("mask_hint"))
+        step.addWidget(self.mask_button)
         self.export_button = _button(text("export"), self.export, "primary")
         step.addWidget(self.export_button)
         column.addWidget(self.count_step, 1)
@@ -226,6 +234,7 @@ class MainWindow(QMainWindow):
             with _waiting():
                 photograph = load()
                 pixels = photograph.oriented().pixels
+                dish_found = photograph.revision or photograph.find_dish(pixels)
                 self.canvas.show_photograph(pixels)
         except PROBLEMS as error:
             self.warn(self.text("open_failed"), self.text.problem(error))
@@ -241,6 +250,8 @@ class MainWindow(QMainWindow):
         self._set_actions_enabled(True)
         self._pages.setCurrentIndex(1)
         self._refresh()
+        if not dish_found:
+            self.canvas.notify(self.text("dish_not_found"))
         self._ignore_second_click()
         return True
 
@@ -259,7 +270,8 @@ class MainWindow(QMainWindow):
         """Show what is saved."""
         photograph = self.photograph
         fitting = self.fitting_outline
-        self.canvas.show_work(photograph.outline, photograph.markers, fitting)
+        shapes = photograph.revision.shapes().values() if photograph.automatic else ()
+        self.canvas.show_work(photograph.outline, photograph.markers, fitting, shapes)
         # A plate that was not counted has no result, which is not the same as zero.
         self.count_box.setVisible(photograph.counting)
         self.count.setText(str(len(photograph.markers)))
@@ -270,6 +282,8 @@ class MainWindow(QMainWindow):
         self.canvas.setFocus()
         self.outline_step.setVisible(fitting)
         self.count_step.setVisible(not fitting)
+        self.automatic_note.setVisible(photograph.automatic)
+        self.mask_button.setVisible(photograph.automatic)
         self.undo.setEnabled(not fitting and photograph.can_undo)
         self.redo.setEnabled(not fitting and photograph.can_redo)
 
@@ -323,12 +337,15 @@ class MainWindow(QMainWindow):
         """Save the outline, unless that would discard markers worth keeping."""
         count = len(self.photograph.markers)
         if count and outline != self.photograph.outline:
-            title = self.text.counted("discard_title", count)
-            if not self.confirm(title, self.text("discard_body")):
+            if not self._may_discard(count, "discard_body"):
                 self._refresh()
                 return
         with self._saving():
             self.photograph.set_outline(outline)
+
+    def _may_discard(self, count: int, reason: str) -> bool:
+        title = self.text.counted("discard_title", count)
+        return self.confirm(title, self.text(reason))
 
     def _reset_outline(self) -> None:
         photograph = self.photograph
@@ -340,22 +357,41 @@ class MainWindow(QMainWindow):
             self.fitting_outline = False
         self._ignore_second_click()
 
+    def _count_automatically(self) -> None:
+        count = len(self.photograph.markers)
+        if count and not self._may_discard(count, "discard_automatic_body"):
+            return
+        with self._saving(), _waiting():
+            self.photograph.count_automatically()
+            self.fitting_outline = False
+        self._ignore_second_click()
+
     def export(self) -> None:
+        if target := self._ask_where("export", "export_name"):
+            self.export_to(target)
+
+    def export_mask(self) -> None:
+        if target := self._ask_where("export_mask", "mask_name"):
+            self.export_to(target, mask=True)
+
+    def _ask_where(self, title: str, suggestion: str) -> Path | None:
         name = Path(self.photograph.plate["filename"]).stem
-        dialog = QFileDialog(self, self.text("export").rstrip("…"), self._folder())
+        dialog = QFileDialog(self, self.text(title).rstrip("…"), self._folder())
         dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
         dialog.setNameFilter("PNG (*.png)")
         dialog.setDefaultSuffix("png")
-        dialog.selectFile(self.text("export_name", name=name) + ".png")
-        if dialog.exec():
-            target = dialog.selectedFiles()[0]
-            self._remember_folder(target)
-            self.export_to(Path(target))
+        dialog.selectFile(self.text(suggestion, name=name) + ".png")
+        if not dialog.exec():
+            return None
+        target = dialog.selectedFiles()[0]
+        self._remember_folder(target)
+        return Path(target)
 
-    def export_to(self, target: Path) -> None:
+    def export_to(self, target: Path, mask: bool = False) -> None:
+        photograph = self.photograph
         try:
             with _waiting():
-                self.photograph.export(target)
+                (photograph.export_mask if mask else photograph.export)(target)
         except PROBLEMS as error:
             self.warn(self.text("export_failed"), self.text.problem(error))
         else:
@@ -516,6 +552,22 @@ def _button(label: str, run: Callable[[], object], name: str = "") -> QPushButto
 
 def _wrapped(text: str, name: str = "") -> QLabel:
     return QLabel(text, objectName=name, wordWrap=True)
+
+
+def _scrolling(*widgets: QWidget) -> QScrollArea:
+    """One below the other, for text that a small window has no room for."""
+    content = QWidget(objectName="scrolling")
+    column = QVBoxLayout(content)
+    column.setContentsMargins(0, 0, 0, 0)
+    for widget in widgets:
+        column.addWidget(widget)
+    column.addStretch()
+    area = QScrollArea(objectName="scrolling", widgetResizable=True)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    # The keyboard stays with the photograph.
+    area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+    area.setWidget(content)
+    return area
 
 
 def _dropped_file(event) -> Path | None:
