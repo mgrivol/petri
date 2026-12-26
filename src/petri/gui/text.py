@@ -8,8 +8,8 @@ from petri.errors import PetriError
 
 OUTLINE = "O contorno não é uma elipse válida dentro da imagem."
 
-# In the order of the texts below, and each in its own language.
-LANGUAGES = ("English", "Português")
+# In the order of the texts below. These initials are the same in both languages.
+LANGUAGES = ("EN", "BR")
 
 TEXT = {
     # Steps, always visible
