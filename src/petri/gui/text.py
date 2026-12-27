@@ -60,7 +60,6 @@ TEXT = {
     "more_hint": ("Reset or remove", "Redefinir ou remover"),
     "more_waiting_hint": ("Remove", "Remover"),
     "reset_plate": ("Reset photograph", "Redefinir fotografia"),
-    "remove_started": ("Remove from this list", "Remover desta lista"),
     "remove_plate": ("Remove from petri", "Remover do petri"),
     "reset_title": ("Erase all work on {name}?", "Apagar todo o trabalho em {name}?"),
     "reset_body": (
@@ -71,10 +70,10 @@ TEXT = {
     ),
     "remove_title": ("Remove {name} from petri?", "Remover {name} do petri?"),
     "remove_body": (
-        "petri deletes its own copy of the photograph. The file it was opened from is "
-        "not touched.",
-        "O petri apaga a própria cópia da fotografia. O arquivo de onde ela foi aberta "
-        "não é alterado.",
+        "petri deletes its own copy of the photograph and all work saved on it, and "
+        "this cannot be undone. The file it was opened from is not touched.",
+        "O petri apaga a própria cópia da fotografia e todo o trabalho salvo nela, e "
+        "isso não pode ser desfeito. O arquivo de onde ela foi aberta não é alterado.",
     ),
     "remove": ("Remove", "Remover"),
     "missing": ("Photograph missing", "Fotografia ausente"),

@@ -10,7 +10,7 @@ A desktop application, in English or Brazilian Portuguese. It starts in the lang
 
 Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
 
-The first screen lists the photographs in two sections: those to continue with, and those not started yet. The **•••** button on a photograph, or a right click, can reset it: everything saved about it is erased, and it moves to the second section. Removing it from the first section does the same. Removing it from the second one deletes it from `petri`. The file it was opened from is never changed or deleted.
+The first screen lists the photographs in two sections: those to continue with, and those not started yet. The **•••** button on a photograph, or a right click, can reset or remove it. Resetting erases everything saved about it and moves it to the second section. Removing deletes it from `petri`, with everything saved about it, whichever section it is in. The file it was opened from is never changed or deleted.
 
 Before an automatic count, the researcher can describe the plate: how much of the agar is usable, what bare agar and colonies look like, and how small and large a colony can be. All of it is optional, is saved with the photograph, and can be changed to count again.
 

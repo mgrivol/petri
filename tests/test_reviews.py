@@ -277,15 +277,20 @@ def test_a_reset_forgets_everything_but_the_photograph(settings, draft, finished
     assert listed(library) == [[plate_id, other], []]
 
 
-def test_removing_deletes_only_the_copy(settings, library, tmp_path):
+@pytest.mark.parametrize("reset_first", [True, False])
+def test_removing_deletes_only_the_copy(settings, library, tmp_path, reset_first):
     source = tmp_path / "datasets" / "plate.jpg"
     source.parent.mkdir()
     source.write_bytes((IMAGES / "orientation_1.jpg").read_bytes())
     before = source.read_bytes(), source.stat().st_mtime_ns
     plate_id = library.add(source)
-    library.open(plate_id).set_outline(OUTLINE)
+    photograph = library.open(plate_id)
+    photograph.set_outline(OUTLINE)
+    photograph.start_counting()
+    photograph.add(60, 40)
 
-    library.reset(plate_id)
+    if reset_first:
+        library.reset(plate_id)
     library.remove(plate_id)
     assert listed(Library(settings)) == [[], []]
     assert not list((settings.workspace / "originals").iterdir())

@@ -430,8 +430,8 @@ def choose(plates, name):
     QTest.mouseClick(menu, LEFT, pos=menu.actionGeometry(action).center())
 
 
-@pytest.mark.parametrize("choice", ["Reset photograph", "Remove from this list"])
-def test_a_photograph_is_reset_and_then_removed(start, counting, monkeypatch, choice):
+@pytest.mark.parametrize("reset_first", [True, False])
+def test_a_photograph_is_reset_or_removed(start, counting, monkeypatch, reset_first):
     asked = []
 
     def confirm(self, title, body, *_):
@@ -444,24 +444,29 @@ def test_a_photograph_is_reset_and_then_removed(start, counting, monkeypatch, ch
     counting.show_start()
     assert (names(page.plates), names(page.waiting)) == ([photograph], [])
 
-    answer = False
-    choose(page.plates, choice)
-    assert "1 colony" in page.plates.item(0).text()
-    answer = True
-    choose(page.plates, choice)
-    assert (names(page.plates), names(page.waiting)) == ([], [photograph])
-    assert asked == [f"Erase all work on {photograph}?"] * 2
+    section = page.plates
+    if reset_first:
+        answer = False
+        choose(section, "Reset photograph")
+        assert "1 colony" in section.item(0).text()
+        answer = True
+        choose(section, "Reset photograph")
+        assert (names(page.plates), names(page.waiting)) == ([], [photograph])
+        assert asked == [f"Erase all work on {photograph}?"] * 2
+        again = start().start
+        assert (names(again.plates), names(again.waiting)) == ([], [photograph])
+        asked.clear()
+        section = page.waiting
 
-    again = start().start
-    assert (names(again.plates), names(again.waiting)) == ([], [photograph])
-
     answer = False
-    choose(page.waiting, "Remove from petri")
-    assert names(page.waiting) == [photograph]
+    choose(section, "Remove from petri")
+    assert names(section) == [photograph]
     answer = True
-    choose(page.waiting, "Remove from petri")
-    assert (names(page.plates), names(page.waiting)) == ([], [])
-    assert asked[2:] == [f"Remove {photograph} from petri?"] * 2
+    choose(section, "Remove from petri")
+    assert asked == [f"Remove {photograph} from petri?"] * 2
+    # It is gone from both sections, also after a restart.
+    for shown in (page, start().start):
+        assert (names(shown.plates), names(shown.waiting)) == ([], [])
 
 
 def test_a_reset_photograph_can_be_started_again(window):

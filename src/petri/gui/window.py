@@ -852,8 +852,7 @@ class StartPage(QWidget):
             "more_hint",
             {
                 "reset_plate": self.reset_plate,
-                # Without its work, a photograph is one that was not started.
-                "remove_started": self.reset_plate,
+                "remove_plate": self.remove_plate,
             },
         )
         self.waiting = PlateList(
