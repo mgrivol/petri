@@ -14,6 +14,7 @@ QToolTip { color: #212529; background: #ffffff; border: 1px solid #ced4da; }
 #panel { border-left: 1px solid #dee2e6; }
 
 #scrolling { border: none; background: #ffffff; }
+#view { border-top: 1px solid #dee2e6; }
 
 #title { font-size: 34px; font-weight: 600; }
 #intro { font-size: 16px; }
@@ -22,6 +23,14 @@ QToolTip { color: #212529; background: #ffffff; border: 1px solid #ced4da; }
 #muted { color: #5c636a; font-size: 13px; }
 #name { font-weight: 600; padding: 0 10px; }
 #zoom { color: #5c636a; }
+#help {
+    color: #5c636a;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid #adb5bd;
+    border-radius: 9px;
+}
+#help:hover { color: #0b7a6b; border-color: #0b7a6b; background: #e6f4f1; }
 #count { font-size: 40px; font-weight: 600; }
 
 QPushButton {

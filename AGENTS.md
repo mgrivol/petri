@@ -63,6 +63,7 @@ Things that are easy to break:
 - **One screen, without steps or modes to switch between.** Put a new control in the panel, or on the photograph itself, where it works at any time. Only the choice of what a click places changes what the mouse does.
 - **The ticks** in the panel say what the researcher checked. Only what they do may tick something, never what `petri` did on its own: see `Photograph.is_checked`.
 - **Interface text** goes in both languages: see `gui/text.py`. The language can change while the window is open, so give a widget its text with `Texts.show`, or set it in a method that runs again, such as `_refresh`. New error codes also need an entry in `PORTUGUESE_ERRORS`.
+- **Explanations** go behind a `?` (`Help` in `gui/window.py`), not on the screen. Only what the researcher must notice, such as the state of the count, stays visible.
 - **Database changes** go in a new numbered file in `storage/migrations/`.
 
 ## Conventions

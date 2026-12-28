@@ -18,9 +18,9 @@ TEXT = {
         "Conte colônias em fotografias de placas de Petri. Tudo fica neste computador.",
     ),
     "open": ("Open photograph…", "Abrir fotografia…"),
-    "drop": (
-        "Or drop a JPEG or PNG file anywhere in this window.",
-        "Ou solte um arquivo JPEG ou PNG em qualquer lugar desta janela.",
+    "open_help": (
+        "You can also drop a JPEG or PNG file anywhere in this window.",
+        "Você também pode soltar um arquivo JPEG ou PNG em qualquer lugar desta janela.",
     ),
     "recent": ("Continue where you left off", "Continue de onde parou"),
     "recent_empty": (
@@ -82,16 +82,20 @@ TEXT = {
     ),
     # The count
     "count_title": ("Count", "Contagem"),
-    "not_counted_note": (
-        "Not counted yet. Click a colony to count by hand, or let petri start.",
-        "Ainda sem contagem. Clique em uma colônia para contar manualmente ou deixe o "
-        "petri começar.",
+    "not_counted_note": ("Not counted yet.", "Ainda sem contagem."),
+    "not_counted_help": (
+        "Click a colony to count by hand, or let petri start.",
+        "Clique em uma colônia para contar manualmente ou deixe o petri começar.",
     ),
     "automatic_note": (
-        "Counted automatically: check it. Small or crowded colonies may be missing, and "
-        "on an overgrown plate the number means nothing.",
-        "Contagem automática: confira. Colônias pequenas ou muito próximas podem faltar, "
-        "e em uma placa tomada por colônias o número não significa nada.",
+        "Counted automatically: check it.",
+        "Contagem automática: confira.",
+    ),
+    "automatic_help": (
+        "Small or crowded colonies may be missing, and on an overgrown plate the number "
+        "means nothing.",
+        "Colônias pequenas ou muito próximas podem faltar, e em uma placa tomada por "
+        "colônias o número não significa nada.",
     ),
     "manual_note": ("Counted by hand.", "Contagem manual."),
     "count_automatically": ("Count automatically", "Contar automaticamente"),
@@ -191,6 +195,14 @@ TEXT = {
         "uma placa de 90 mm.",
     ),
     "plate_reset": ("Reset sliders", "Restaurar controles"),
+    # The view
+    "opacity": ("Marks", "Marcas"),
+    "opacity_hint": (
+        "Fade the outline, markers and spots. At 0% they are hidden, and nothing can "
+        "be edited.",
+        "Esmaecer o contorno, os marcadores e os pontos. Em 0% ficam ocultos, e nada "
+        "pode ser editado.",
+    ),
     # Files
     "export": ("Save annotated image…", "Salvar imagem anotada…"),
     "export_name": ("{name} count", "{name} contagem"),

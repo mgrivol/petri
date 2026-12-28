@@ -11,9 +11,9 @@ from string import Formatter
 import pytest
 from conftest import IMAGES, finish
 from drawn_plate import COLONIES, DISH, draw_plate
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageStat
 from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, Qt, QTimer, QUrl
-from PySide6.QtGui import QDropEvent, QWheelEvent
+from PySide6.QtGui import QDropEvent, QEnterEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QToolButton,
+    QToolTip,
     QWidget,
 )
 
@@ -302,6 +303,38 @@ def test_nothing_is_edited_while_the_overlay_is_hidden(counting):
     QTest.keyClick(counting.canvas, Qt.Key.Key_Delete)
     QTest.keyRelease(counting.canvas, Qt.Key.Key_H)
     assert shown_count(counting) == "1"
+
+
+def test_the_marks_can_be_faded(counting):
+    click(counting, 60, 40)
+    QTest.keyPress(counting.canvas, Qt.Key.Key_H)
+    bare = screenshot(counting)
+    QTest.keyRelease(counting.canvas, Qt.Key.Key_H)
+
+    def strength() -> int:
+        """How much the marks change the photograph."""
+        difference = ImageChops.difference(screenshot(counting), bare)
+        return sum(ImageStat.Stat(difference).sum)
+
+    solid = strength()
+    counting.opacity.setValue(40)
+    assert 0 < strength() < solid
+
+    counting.opacity.setValue(0)
+    assert strength() == 0
+    # What cannot be seen is not edited, also after H is released.
+    QTest.keyPress(counting.canvas, Qt.Key.Key_H)
+    QTest.keyRelease(counting.canvas, Qt.Key.Key_H)
+    click(counting, 60, 40, RIGHT)
+    click(counting, 70, 40)
+    assert marked(counting) == [pytest.approx((60, 40), abs=0.2)]
+
+    # Another photograph, or the same one again, shows its marks.
+    counting.open_plate(counting.photograph.plate["id"])
+    assert counting.opacity.value() == 100
+    assert strength() > 0
+    click(counting, 60, 40, RIGHT)
+    assert marked(counting) == []
 
 
 def test_undo_and_redo(counting):
@@ -1348,3 +1381,31 @@ def test_both_languages_have_the_same_values():
         assert fields(english) == fields(portuguese), key
         tags = [re.findall(r"</?\w+>", text) for text in (english, portuguese)]
         assert sorted(tags[0]) == sorted(tags[1]), key
+
+
+def test_explanations_show_only_over_their_question_mark(window):
+    def explained(mark):
+        """What appears with the mouse over a question mark."""
+        QToolTip.hideText()
+        middle = QPointF(mark.rect().center())
+        QApplication.sendEvent(mark, QEnterEvent(middle, middle, middle))
+        assert QToolTip.isVisible()
+        return QToolTip.text()
+
+    window.open_file(IMAGES / "orientation_6.jpg")
+    english, portuguese = 0, 1
+    assert window.count_note.text() == TEXT["not_counted_note"][english]
+    assert TEXT["not_counted_help"][english] in explained(window.count_help)
+    # It follows what a click places, and the language.
+    assert TEXT["tool_marker_help"][english] in explained(window.tool_help)
+    QTest.mouseClick(window.tool_buttons["agar"], LEFT)
+    assert TEXT["tool_agar_help"][english] in explained(window.tool_help)
+    QTest.mouseClick(window.language_buttons[portuguese], LEFT)
+    assert TEXT["tool_agar_help"][portuguese] in explained(window.tool_help)
+    # A click does not take it away.
+    QTest.mouseClick(window.tool_help, LEFT)
+    assert QToolTip.isVisible()
+    # A count made by hand needs no explanation.
+    QTest.mouseClick(window.start_button, LEFT)
+    assert not window.count_help.isVisible()
+    QToolTip.hideText()

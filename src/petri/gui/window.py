@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QStyledItemDelegate,
     QToolButton,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -76,7 +77,7 @@ from petri.gui.text import LANGUAGES, Texts
 # What can go wrong with files and storage. Anything else is a bug.
 PROBLEMS = (PetriError, sqlite3.Error, OSError)
 THUMBNAIL = QSize(208, 156)
-PANEL_WIDTH = 340
+PANEL_WIDTH = 356
 
 # A slider has whole numbers: how many make 1, the lowest and the highest.
 SLIDERS = {
@@ -230,7 +231,8 @@ class MainWindow(QMainWindow):
         self.checks: dict[str, QPushButton] = {}
 
         self.count = QLabel(objectName="count")
-        column.addWidget(self._heading(COUNT, self.count))
+        self.count_help = Help()
+        column.addWidget(self._heading(COUNT, self.count_help, self.count))
         self.count_note = QLabel(objectName="muted", wordWrap=True)
         self.automatic_button = _text_button(
             text, "count_automatically", self._count_automatically, "primary"
@@ -245,6 +247,7 @@ class MainWindow(QMainWindow):
             *self._build_plate(),
         )
         column.addWidget(self.settings, 1)
+        column.addWidget(self._build_opacity())
 
         self.export_button = _text_button(text, "export", self.export, "primary")
         column.addWidget(self.export_button)
@@ -261,15 +264,38 @@ class MainWindow(QMainWindow):
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         return panel
 
-    def _heading(self, part: str, value: QWidget | None = None) -> QWidget:
+    def _build_opacity(self) -> QWidget:
+        """Fades the marks, to see what is under them. Only the view: nothing is saved."""
+        box = QFrame(objectName="view")  # a line above, apart from what is counted
+        row = QHBoxLayout(box)
+        row.setContentsMargins(0, 8, 0, 2)
+        row.setSpacing(8)
+        row.addWidget(_label(self.text, "opacity"))
+        self.opacity = Slider(0, 100)
+        self.opacity.setTracking(True)  # follow the handle while it is dragged
+        self.opacity.setPageStep(10)
+        row.addWidget(self.opacity, 1)
+        value = QLabel(alignment=Qt.AlignmentFlag.AlignRight)
+        value.setFixedWidth(40)
+        row.addWidget(value)
+
+        def fade(percent: int) -> None:
+            value.setText(f"{percent}%")
+            self.canvas.set_opacity(percent / 100)
+
+        self.opacity.valueChanged.connect(fade)
+        self.opacity.setValue(100)
+        self.text.show(box.setToolTip, "opacity_hint")
+        return box
+
+    def _heading(self, part: str, *extras: QWidget) -> QWidget:
         """With a tick that the researcher controls."""
         bar = QWidget()
         row = QHBoxLayout(bar)
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(_label(self.text, f"{part}_title", "heading"))
-        if value:
-            row.addSpacing(8)
-            row.addWidget(value)
+        for extra in extras:
+            row.addWidget(extra)
         row.addStretch(1)
         check = _button("", partial(self._check, part), "check")
         self.text.show(check.setText, "checked")
@@ -285,7 +311,12 @@ class MainWindow(QMainWindow):
         column = QVBoxLayout(box)
         column.setContentsMargins(0, 4, 0, 4)
         column.setSpacing(6)
-        column.addWidget(_label(text, "click_marks", "subheading"))
+        self.tool_help = Help()
+        title = QHBoxLayout()
+        title.addWidget(_label(text, "click_marks", "subheading"))
+        title.addWidget(self.tool_help)
+        title.addStretch(1)
+        column.addLayout(title)
         choices = QWidget()
         row = QHBoxLayout(choices)
         row.setContentsMargins(0, 0, 0, 0)
@@ -304,8 +335,6 @@ class MainWindow(QMainWindow):
             row.addWidget(button, 1)
         self.tool_buttons[COLONY].setChecked(True)
         column.addWidget(choices)
-        self.tool_help = QLabel(objectName="muted", wordWrap=True)
-        column.addWidget(self.tool_help)
         return box
 
     def _build_dish(self) -> list[QWidget]:
@@ -321,11 +350,7 @@ class MainWindow(QMainWindow):
         )
         row.addWidget(self.refit_button, 1)
         row.addWidget(self.circle_button, 1)
-        return [
-            self._heading(OUTLINE),
-            _label(text, "outline_help", "muted", wrap=True),
-            buttons,
-        ]
+        return [self._heading(OUTLINE, _help(text, "outline_help")), buttons]
 
     def _build_plate(self) -> list[QWidget]:
         text = self.text
@@ -359,8 +384,7 @@ class MainWindow(QMainWindow):
             text, "plate_reset", self._reset_tuning, "small"
         )
         return [
-            self._heading(PLATE),
-            _label(text, "plate_help", "muted", wrap=True),
+            self._heading(PLATE, _help(text, "plate_help")),
             slider("usable"),
             slider("smallest"),
             slider("largest"),
@@ -485,6 +509,7 @@ class MainWindow(QMainWindow):
         self.photograph = photograph
         # What a click does must not depend on the photograph seen before.
         self.tool_buttons[COLONY].setChecked(True)
+        self.opacity.setValue(100)
         self._memory.setValue("photograph", photograph.plate["id"])
         self._memory.sync()
         label = photograph.plate["label"]
@@ -527,16 +552,14 @@ class MainWindow(QMainWindow):
         # A plate that was not counted has no result, which is not the same as zero.
         self.count.setVisible(counting)
         self.count.setText(str(len(photograph.markers)))
-        self.count_note.setText(
-            self.text(
-                "automatic_note"
-                if automatic
-                else "manual_note" if counting else "not_counted_note"
-            )
-        )
+        state = "automatic" if automatic else "manual" if counting else "not_counted"
+        self.count_note.setText(self.text(f"{state}_note"))
+        self.count_help.setVisible(state != "manual")  # nothing to explain
+        if state != "manual":
+            self.count_help.explain(self.text(f"{state}_help"))
         self.automatic_button.setVisible(not automatic or photograph.outdated)
         self.start_button.setVisible(not counting)
-        self.tool_help.setText(self.text(f"tool_{tool}_help"))
+        self.tool_help.explain(self.text(f"tool_{tool}_help"))
         self._show_tuning(tuning)
         self.export_button.setEnabled(counting)
         self.mask_button.setEnabled(automatic)
@@ -836,6 +859,32 @@ class Slider(QSlider):
         event.ignore()  # Scroll the panel instead of changing a value by accident.
 
 
+class Help(QLabel):
+    """A question mark that explains what is beside it, while the mouse is over it."""
+
+    def __init__(self) -> None:
+        super().__init__("?", objectName="help")
+        self.setFixedSize(18, 18)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setCursor(Qt.CursorShape.WhatsThisCursor)
+
+    def explain(self, text: str) -> None:
+        # Qt only wraps the lines of a tooltip that is rich text.
+        self.setToolTip(f"<qt>{text}</qt>")
+
+    def _show(self) -> None:
+        QToolTip.showText(
+            self.mapToGlobal(self.rect().bottomLeft()), self.toolTip(), self
+        )
+
+    def enterEvent(self, event) -> None:
+        self._show()  # at once, as there is no other reason to come here
+        super().enterEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._show()  # Qt hides it on a click, which many people try first.
+
+
 class StartPage(QWidget):
     open_file = Signal()
     open_plate = Signal(str)
@@ -860,8 +909,14 @@ class StartPage(QWidget):
         column.addWidget(self.intro, 0, center)
         column.addSpacing(8)
         self.open_button = _text_button(text, "open", self.open_file.emit, "primary")
-        column.addWidget(self.open_button, 0, center)
-        column.addWidget(_label(text, "drop", "muted"), 0, center)
+        opening = QHBoxLayout()
+        opening.setSpacing(8)
+        opening.addStretch(1)
+        opening.addSpacing(26)  # as wide as the help, to keep the button centered
+        opening.addWidget(self.open_button)
+        opening.addWidget(_help(text, "open_help"))
+        opening.addStretch(1)
+        column.addLayout(opening)
 
         # Side by side, so that both are in view however many photographs there are.
         self.plates = PlateList(
@@ -1053,8 +1108,14 @@ def _label(text: Texts, key: str, name: str = "", wrap: bool = False) -> QLabel:
     return label
 
 
+def _help(text: Texts, key: str) -> Help:
+    mark = Help()
+    text.show(mark.explain, key)
+    return mark
+
+
 def _scrolling(*widgets: QWidget) -> QScrollArea:
-    """One below the other, for text that a small window has no room for."""
+    """One below the other, as a small window has no room for all of them."""
     content = QWidget(objectName="scrolling")
     column = QVBoxLayout(content)
     column.setContentsMargins(0, 0, 0, 0)

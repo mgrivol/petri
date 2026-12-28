@@ -131,7 +131,9 @@ class Canvas(QWidget):
         self._dragged_to: tuple[float, float] | None = None
         self._reshaped: Ellipse | None = None
         self._space = False
-        self._overlay_hidden = False
+        # How solid everything drawn over the photograph is, and whether H is held.
+        self._opacity = 1.0
+        self._hiding = False
 
         self._notice = QLabel(self)
         self._notice.setObjectName("notice")
@@ -188,6 +190,17 @@ class Canvas(QWidget):
         self._tuning = tuning
         self._changing_sizes = sizes
         self.update()
+
+    def set_opacity(self, opacity: float) -> None:
+        """Fade everything drawn over the photograph. At 0 it is as if H were held."""
+        self._opacity = opacity
+        self._update_cursor()
+        self.update()
+
+    @property
+    def _overlay_hidden(self) -> bool:
+        """What cannot be seen is not edited either."""
+        return self._hiding or not self._opacity
 
     def notify(self, text: str) -> None:
         self._notice.setText(text)
@@ -274,6 +287,7 @@ class Canvas(QWidget):
         )
         self._draw_photograph(painter)
         if self._outline and not self._overlay_hidden:
+            painter.setOpacity(self._opacity)
             self._draw_outline(painter, self._reshaped or self._outline)
             self._draw_shapes(painter)
             self._draw_markers(painter)
@@ -620,8 +634,8 @@ class Canvas(QWidget):
     def _hold(self, space: bool | None = None, hidden: bool | None = None) -> None:
         if space is not None:
             self._space = space
-        if hidden is not None and hidden != self._overlay_hidden:
-            self._overlay_hidden = hidden
+        if hidden is not None and hidden != self._hiding:
+            self._hiding = hidden
             self._cancel_gesture()
         self._update_cursor()
         self.update()

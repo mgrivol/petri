@@ -15,6 +15,10 @@ Everything about a photograph is on one screen, and can be changed at any time a
 - **On the photograph**: the outline of the dish, the markers, and spots that show `petri` what bare agar and colonies look like. **A click marks** in the panel chooses what a click places.
 - **In the panel**: how much of the agar is usable, and how small and large a colony can be. All of it is optional.
 
+Longer explanations stay out of the way: hold the mouse over a **?** to read one.
+
+The **Marks** slider fades everything drawn over the photograph, to see what is under it.
+
 **An automatic count follows these changes.** It is made again after each one, which takes about a second, and keeps the corrections: markers placed by hand stay, and colonies that were removed stay removed. A count made by hand only loses the markers that a new outline leaves out. **Undo** takes back any change, also after a restart, so changes need no confirmation. Only **Reset** cannot be undone, and asks first.
 
 The first screen lists the photographs in two sections: those to continue with, and those not started yet. The **•••** button on a photograph, or a right click, can reset or remove it. Resetting erases everything saved about it and moves it to the second section. **Reset** above an open photograph does the same, and keeps it open to start again. Removing deletes it from `petri`, with everything saved about it, whichever section it is in. The file it was opened from is never changed or deleted.
