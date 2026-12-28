@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
     QMessageBox,
+    QToolButton,
     QWidget,
 )
 
@@ -502,6 +503,60 @@ def test_a_reset_photograph_can_be_started_again(window):
     QTest.mouseClick(window.start_button, LEFT)
     window.show_start()
     assert names(page.plates) == ["orientation_6.jpg"] and not names(page.waiting)
+
+
+def test_the_open_photograph_is_reset(window, monkeypatch):
+    asked = []
+
+    def confirm(self, title, *_):
+        asked.append(title)
+        return answer
+
+    monkeypatch.setattr(MainWindow, "confirm", confirm)
+    window.open_file(IMAGES / "orientation_6.jpg")
+    button = next(
+        tool
+        for tool in window.tools.findChildren(QToolButton)
+        if tool.defaultAction() is window.reset
+    )
+    assert not button.isEnabled()  # nothing to lose
+    outline, plate_id = window.photograph.outline, window.photograph.plate["id"]
+    window._change_outline(Ellipse(60, 40, 40, 30, 0))
+    click(window, 60, 40)
+    window.photograph.set_tuning(Tuning(usable=0.9))
+
+    answer = False
+    QTest.mouseClick(button, LEFT)
+    assert shown_count(window) == "1"
+    answer = True
+    QTest.mouseClick(button, LEFT)
+    assert asked == ["Erase all work on orientation_6.jpg?"] * 2
+    assert window.photograph.plate["id"] == plate_id
+    assert shown_count(window) is None and not marked(window)
+    assert window.photograph.outline == outline
+    assert window.photograph.tuning == Tuning()
+    assert not window.undo.isEnabled() and not button.isEnabled()
+    window.show_start()
+    assert names(window.start.waiting) == ["orientation_6.jpg"]
+
+
+def test_a_failed_reset_of_the_open_photograph_is_reported(counting, monkeypatch):
+    def locked(*_):
+        raise sqlite3.OperationalError("locked")
+
+    warnings = []
+    monkeypatch.setattr(MainWindow, "warn", lambda self, *text: warnings.append(text))
+    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
+    click(counting, 60, 40)
+    with monkeypatch.context() as broken:
+        broken.setattr(Library, "reset", locked)
+        counting.reset.trigger()
+    assert len(warnings) == 1 and shown_count(counting) == "1"
+
+    # Reset, but the photograph cannot be shown again: nothing outdated stays.
+    monkeypatch.setattr(Library, "open", locked)
+    counting.reset.trigger()
+    assert len(warnings) == 2 and counting.photograph is None
 
 
 def test_a_right_click_opens_the_menu_and_not_the_photograph(window):

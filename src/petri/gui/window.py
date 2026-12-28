@@ -180,6 +180,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.name, 1)
         self.undo = button("undo", self._undo, "Ctrl+Z")
         self.redo = button("redo", self._redo, "Ctrl+Y", "Ctrl+Shift+Z")
+        self.reset = button("reset", self._reset_opened)
         row.addSpacing(14)
         button("zoom_out", lambda: canvas.zoom(1 / 1.4), "Ctrl+-", sign="−")
         self.zoom_level = QLabel(
@@ -401,12 +402,29 @@ class MainWindow(QMainWindow):
 
     def _reset_plate(self, plate_id: str) -> None:
         with self._changing_list():
-            entry = self.library.repository.plate(plate_id)
-            title = self.text("reset_title", name=entry[0]["label"])
-            if not has_work(entry) or self.confirm(
-                title, self.text("reset_body"), "erase"
-            ):
-                self.library.reset(plate_id)
+            self._confirm_reset(plate_id)
+
+    def _reset_opened(self) -> None:
+        """Reset the photograph on screen, and show it as if opened for the first time."""
+        plate_id = self.photograph.plate["id"]
+        try:
+            reset = self._confirm_reset(plate_id)
+        except PROBLEMS as error:
+            self.warn(self.text("list_failed"), self.text.problem(error))
+            return
+        if reset and not self._open(lambda: self.library.open(plate_id)):
+            self.show_start()  # What is on screen no longer exists.
+
+    def _confirm_reset(self, plate_id: str) -> bool:
+        """Asked first, as it is the one change to a photograph without an undo."""
+        entry = self.library.repository.plate(plate_id)
+        title = self.text("reset_title", name=entry[0]["label"])
+        if has_work(entry) and not self.confirm(
+            title, self.text("reset_body"), "erase"
+        ):
+            return False
+        self.library.reset(plate_id)
+        return True
 
     def _remove_plate(self, plate_id: str) -> None:
         with self._changing_list():
@@ -525,6 +543,7 @@ class MainWindow(QMainWindow):
         self.clear_button.setEnabled(counting)
         self.undo.setEnabled(photograph.can_undo)
         self.redo.setEnabled(photograph.can_redo)
+        self.reset.setEnabled(has_work((photograph.plate, photograph.revision)))
         for part, check in self.checks.items():
             checked = photograph.is_checked(part)
             check.setIcon(check_icon(checked))

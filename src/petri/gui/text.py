@@ -42,9 +42,9 @@ TEXT = {
     "reset_title": ("Erase all work on {name}?", "Apagar todo o trabalho em {name}?"),
     "reset_body": (
         "The outline, the description of the plate and all markers will be lost, and "
-        "this cannot be undone. The photograph itself moves to “Not started yet”.",
+        "this cannot be undone. The photograph itself is kept, under “Not started yet”.",
         "O contorno, a descrição da placa e todos os marcadores serão perdidos, e isso "
-        "não pode ser desfeito. A fotografia em si vai para “Ainda não iniciadas”.",
+        "não pode ser desfeito. A fotografia em si é mantida, em “Ainda não iniciadas”.",
     ),
     "remove_title": ("Remove {name} from petri?", "Remover {name} do petri?"),
     "remove_body": (
@@ -68,6 +68,11 @@ TEXT = {
     "undo_hint": ("Undo (Ctrl+Z)", "Desfazer (Ctrl+Z)"),
     "redo": ("Redo", "Refazer"),
     "redo_hint": ("Redo (Ctrl+Y)", "Refazer (Ctrl+Y)"),
+    "reset": ("Reset", "Redefinir"),
+    "reset_hint": (
+        "Erase all work on this photograph and start again",
+        "Apagar todo o trabalho nesta fotografia e recomeçar",
+    ),
     "zoom_out_hint": ("Zoom out (Ctrl+−)", "Diminuir zoom (Ctrl+−)"),
     "zoom_in_hint": ("Zoom in (Ctrl++)", "Aumentar zoom (Ctrl++)"),
     "fit": ("Fit", "Ajustar"),
