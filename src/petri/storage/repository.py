@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
+from types import MappingProxyType
 from typing import Literal
 from uuid import uuid4
 
@@ -37,6 +38,21 @@ class Revision:
     @property
     def automatic(self) -> bool:
         return self.row["detector"] is not None
+
+    @property
+    def undo(self) -> dict | None:
+        """See storage/migrations/0006_undo.sql."""
+        return json.loads(self.row["undo"]) if self.row["undo"] else None
+
+    @property
+    def carried(self) -> int:
+        """How many corrections are from an earlier count, and undone only with it."""
+        return self.undo["carried"] if self.undo else 0
+
+    def edges(self) -> dict[Marker, list[Point]]:
+        """The edge of every starting marker, whatever became of it."""
+        found = _parsed_shapes(self.row["shapes"])
+        return {marker: found.get(marker.id, []) for marker in self.starting}
 
     def shapes(self) -> dict[str, list[Point]]:
         """The edges of the colonies found automatically, by marker ID.
@@ -125,14 +141,6 @@ class Repository:
                  info.exif_orientation, info.width, info.height, _now()),
             )  # fmt: skip
 
-    def save_tuning(self, plate_id: str, tuning: Tuning) -> sqlite3.Row:
-        with self._db.write() as db:
-            db.execute(
-                "UPDATE plates SET tuning = ? WHERE id = ?",
-                (json.dumps(asdict(tuning)), plate_id),
-            )
-            return _one(db, "plates", plate_id)
-
     def check_plate(
         self,
         plate_id: str,
@@ -168,46 +176,78 @@ class Repository:
             return _load(db, _one(db, "revisions", revision_id))
 
     def create_revision(
-        self, plate_id: str, roi: Ellipse, adjusted: bool = False
-    ) -> Revision:
-        """Save an outline. Nothing is carried over from earlier revisions.
-
-        An adjusted outline counts as checked, unless the researcher said otherwise.
-        """
-        with self._db.write() as db:
-            _require_valid(db, plate_id, roi)
-            if adjusted:
-                db.execute(
-                    """UPDATE plates SET outline_checked = coalesce(outline_checked, 1)
-                       WHERE id = ?""",
-                    (plate_id,),
-                )
-            return _insert(
-                db, plate_id=plate_id, status="unstarted", roi=json.dumps(asdict(roi))
-            )
-
-    def create_automatic(
         self,
         plate_id: str,
         roi: Ellipse,
-        detector: str,
-        shapes: Mapping[Marker, Sequence[Point]],
+        *,
+        counting: bool = False,
+        detector: str | None = None,
+        shapes: Mapping[Marker, Sequence[Point]] = MappingProxyType({}),
+        corrections: Sequence[Correction] = (),
+        checked: int | None = None,
         tuning: Tuning = Tuning(),
+        plate_changes: Mapping[str, str | int | None] | None = None,
+        before: Ellipse | None = None,
     ) -> Revision:
-        """Save the colonies found automatically as a draft that can be corrected."""
+        """Save an outline, and the count on it if there is one.
+
+        With `plate_changes`, which may be empty, this is a change that can be undone.
+        They are new values for columns of the plate. Undoing returns to the revision
+        before this one, or to the outline `before` if there is none.
+        """
         with self._db.write() as db:
-            _require_valid(db, plate_id, roi)
-            return _insert(
+            plate = _require_valid(db, plate_id, roi)
+            undo = None
+            if plate_changes is not None:
+                if before and _latest(db, plate_id) is None:
+                    _insert(
+                        db,
+                        plate_id=plate_id,
+                        status="unstarted",
+                        roi=json.dumps(asdict(before)),
+                    )
+                earlier = {column: plate[column] for column in plate_changes}
+                undo = {"carried": len(corrections), "plate": earlier}
+                _change_plate(db, plate_id, plate_changes)
+            revision = _insert(
                 db,
                 plate_id=plate_id,
-                status="draft",
-                source="manual",
+                status="draft" if counting else "unstarted",
+                source="manual" if counting else None,
                 detector=detector,
-                tuning=json.dumps(asdict(tuning)),
+                checked=None if checked is None else int(checked),
+                tuning=json.dumps(asdict(tuning)) if detector else None,
                 roi=json.dumps(asdict(roi)),
                 starting_markers=json.dumps([asdict(marker) for marker in shapes]),
                 shapes=json.dumps({m.id: edge for m, edge in shapes.items()}),
+                undo=None if undo is None else json.dumps(undo),
             )
+            try:
+                replay(shapes, corrections, roi)
+            except CorrectionError as error:
+                raise PetriError("invalid_edit", str(error)) from error
+            _add_corrections(db, revision.row["id"], corrections)
+            return _load(db, _one(db, "revisions", revision.row["id"]))
+
+    def undo_revision(self, revision_id: str, expected: int) -> None:
+        """Delete the latest revision and take back what it changed in the plate."""
+        with self._db.write() as db:
+            revision = _expect(db, revision_id, expected, ("unstarted", "draft"))
+            if revision.undo is None:
+                raise PetriError("invalid_edit", "There is nothing to undo.")
+            _change_plate(db, revision.row["plate_id"], revision.undo["plate"])
+            db.execute("DELETE FROM corrections WHERE revision_id = ?", (revision_id,))
+            db.execute("DELETE FROM revisions WHERE id = ?", (revision_id,))
+
+    def redo_revision(self, plate: sqlite3.Row, revision: Revision) -> None:
+        """Bring back a revision, and the plate as it was, from before the undo."""
+        columns = dict(revision.row)
+        del columns["seq"]  # It becomes the latest again.
+        with self._db.write() as db:
+            changes = {column: plate[column] for column in revision.undo["plate"]}
+            _change_plate(db, plate["id"], changes)
+            _insert(db, **columns)
+            _add_corrections(db, columns["id"], revision.corrections)
 
     def correct_revision(self, revision_id: str) -> Revision:
         """Open a child draft that keeps the parent's markers, corrections and source."""
@@ -233,11 +273,6 @@ class Repository:
                 (child_id, revision_id),
             )
             return _load(db, _one(db, "revisions", child_id))
-
-    def start_manual(self, revision_id: str, expected: int) -> Revision:
-        with self._db.write() as db:
-            _expect(db, revision_id, expected, ("unstarted",))
-            return _advance(db, revision_id, expected, status="draft", source="manual")
 
     def check_count(self, revision_id: str, expected: int, checked: bool) -> Revision:
         with self._db.write() as db:
@@ -270,14 +305,7 @@ class Repository:
                 "DELETE FROM corrections WHERE revision_id = ? AND position >= ?",
                 (revision_id, keep),
             )
-            db.executemany(
-                "INSERT INTO corrections VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    (revision_id, position, op.id, op.action, op.marker_id,
-                     *(op.before or (None, None)), *(op.after or (None, None)))
-                    for position, op in enumerate(append, start=keep)
-                ],
-            )  # fmt: skip
+            _add_corrections(db, revision_id, append, keep)
             return _advance(db, revision_id, expected)
 
 
@@ -288,13 +316,37 @@ def _one(db: sqlite3.Connection, table: str, record_id: str) -> sqlite3.Row:
     return row
 
 
-def _require_valid(db: sqlite3.Connection, plate_id: str, roi: Ellipse) -> None:
+def _change_plate(
+    db: sqlite3.Connection, plate_id: str, changes: Mapping[str, str | int | None]
+) -> None:
+    for column, value in changes.items():
+        db.execute(f"UPDATE plates SET {column} = ? WHERE id = ?", (value, plate_id))
+
+
+def _add_corrections(
+    db: sqlite3.Connection,
+    revision_id: str,
+    corrections: Sequence[Correction],
+    start: int = 0,
+) -> None:
+    db.executemany(
+        "INSERT INTO corrections VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (revision_id, position, op.id, op.action, op.marker_id,
+             *(op.before or (None, None)), *(op.after or (None, None)))
+            for position, op in enumerate(corrections, start)
+        ],
+    )  # fmt: skip
+
+
+def _require_valid(db: sqlite3.Connection, plate_id: str, roi: Ellipse) -> sqlite3.Row:
     plate = _one(db, "plates", plate_id)
     if problem := roi_problem(roi, plate["width"], plate["height"]):
         raise PetriError(
             f"roi_{problem}",
             "The outline is not a valid ellipse inside the image.",
         )
+    return plate
 
 
 def _erase_revisions(db: sqlite3.Connection, plate_id: str) -> None:
@@ -337,7 +389,7 @@ def _load(db: sqlite3.Connection, row: sqlite3.Row) -> Revision:
     return Revision(row, roi, starting, corrections, replay(starting, corrections, roi))
 
 
-def _insert(db: sqlite3.Connection, **values: str | None) -> Revision:
+def _insert(db: sqlite3.Connection, **values: str | int | None) -> Revision:
     now = _now()
     record = {
         "id": new_id(),

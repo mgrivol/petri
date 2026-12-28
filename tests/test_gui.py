@@ -1,5 +1,6 @@
 """The desktop interface, driven with the mouse and keyboard like a person would."""
 
+import math
 import random
 import re
 import sqlite3
@@ -18,7 +19,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
     QMessageBox,
-    QScrollArea,
     QWidget,
 )
 
@@ -106,12 +106,20 @@ def wheel(window, point: QPoint, notches=1):
         window.canvas.wheelEvent(event)
 
 
+def drag_outline(window, dx, dy):
+    """By its line, between two handles, as a drag inside it moves the photograph."""
+    outline = window.photograph.outline
+    x = outline.cx + outline.rx * math.cos(math.radians(20))
+    y = outline.cy + outline.ry * math.sin(math.radians(20))
+    drag(window, at(window, x, y), at(window, x + dx, y + dy))
+
+
 def marked(window):
     return [(marker.x, marker.y) for marker in window.photograph.markers]
 
 
 def shown_count(window):
-    return window.count.text() if window.count_box.isVisible() else None
+    return window.count.text() if window.count.isVisible() else None
 
 
 def on_screen(window, color) -> tuple[float, float]:
@@ -234,8 +242,9 @@ def test_click_drag_and_delete(counting):
 
 def test_keys_reach_the_photograph_after_using_the_buttons(counting):
     assert counting.focusWidget() is counting.canvas
-    QTest.mouseClick(counting.outline_node, LEFT)
-    assert counting.focusWidget() is counting.canvas
+    for button in (counting.refit_button, counting.tool_buttons["agar"]):
+        QTest.mouseClick(button, LEFT)
+        assert counting.focusWidget() is counting.canvas
 
 
 def test_quick_clicks_on_neighbors_mark_both(counting):
@@ -301,8 +310,12 @@ def test_undo_and_redo(counting):
     for expected in reversed(states[:-1]):
         press(Qt.Key.Key_Z)
         assert sorted(marked(counting)) == sorted(expected)
-    assert not counting.undo.isEnabled()
+    assert shown_count(counting) == "0"
+    press(Qt.Key.Key_Z)  # before counting started
+    assert shown_count(counting) is None and not counting.undo.isEnabled()
     press(Qt.Key.Key_Z)
+    press(Qt.Key.Key_Y)
+    assert shown_count(counting) == "0"
     for expected in states[1:]:
         press(Qt.Key.Key_Y)
         assert sorted(marked(counting)) == sorted(expected)
@@ -333,13 +346,15 @@ def test_work_survives_a_restart(start, counting):
 
 def test_an_unfinished_outline_survives_a_restart(start, window):
     window.open_file(IMAGES / "orientation_6.jpg")
-    drag(window, at(window, 60, 40), at(window, 65, 42))
+    drag_outline(window, 5, 2)
     outline = window.photograph.outline
     assert (outline.cx, outline.cy) == pytest.approx((65, 42), abs=0.3)
 
     again = start()
     assert again.photograph.outline == outline
-    assert again.step == "outline" and shown_count(again) is None
+    assert shown_count(again) is None
+    again.undo.trigger()
+    assert again.photograph.outline == edits.first_guess((120, 80))
 
 
 def test_opening_the_same_file_again_continues_the_count(counting):
@@ -478,7 +493,7 @@ def test_a_reset_photograph_can_be_started_again(window):
     waiting = page.waiting
     place = waiting.visualItemRect(waiting.item(0)).center()
     QTest.mouseClick(waiting.viewport(), LEFT, pos=place)
-    assert window.photograph and window.step == "outline"
+    assert window.photograph and shown_count(window) is None
     window.show_start()
     assert names(page.waiting) == ["orientation_6.jpg"]
 
@@ -541,16 +556,14 @@ def test_a_count_changed_elsewhere_is_reloaded(counting, monkeypatch):
 
     click(counting, 70, 40)
     assert len(warnings) == 1 and "changed elsewhere" in warnings[0][1]
-    assert marked(counting) == [(50, 40), (55, 40)]
+    assert marked(counting)[1:] == [(50, 40), (55, 40)]
     click(counting, 70, 40)
-    assert shown_count(counting) == "3"
+    assert shown_count(counting) == "4"
 
     elsewhere.reload()
     elsewhere.add(60, 50)
-    counting._fit_outline()
-    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
-    drag(counting, at(counting, 60, 30), at(counting, 65, 30))
-    assert len(warnings) == 2 and shown_count(counting) == "4"
+    drag_outline(counting, 3, 0)
+    assert len(warnings) == 2 and shown_count(counting) == "5"
 
 
 def test_the_buttons_open_and_save_files(window, tmp_path, monkeypatch):
@@ -615,11 +628,12 @@ def test_a_failed_save_is_reported_and_not_shown(counting, monkeypatch):
         patch.setattr(Repository, "save_edits", disk_full)
         click(counting, 70, 40)
         counting.undo.trigger()
-    assert len(warnings) == 2 and "disk is full" in warnings[0][1]
+        counting.undo.trigger()
+    assert len(warnings) == 3 and "disk is full" in warnings[0][1]
     assert shown_count(counting) == "1"
 
     click(counting, 70, 40)
-    assert shown_count(counting) == "2" and len(warnings) == 2
+    assert shown_count(counting) == "2" and len(warnings) == 3
 
 
 def test_an_unreadable_file_keeps_the_current_photograph(
@@ -664,7 +678,7 @@ def automatic(window, plate_file):
 
 def test_an_automatic_count_can_be_corrected(start, automatic):
     assert shown_count(automatic) == str(len(COLONIES))
-    assert automatic.automatic_note.isVisible()
+    assert automatic.count_note.text() == TEXT["automatic_note"][0]
     x, y, _ = COLONIES[0]
     click(automatic, x, y, RIGHT)
     click(automatic, 400, 400)
@@ -680,7 +694,8 @@ def test_an_automatic_count_can_be_corrected(start, automatic):
     for _ in range(3):
         again.undo.trigger()
     assert len(again.photograph.revision.shapes()) == len(COLONIES)
-    assert not again.undo.isEnabled()
+    again.undo.trigger()
+    assert shown_count(again) is None and not again.undo.isEnabled()
 
 
 def test_the_edge_of_a_colony_is_drawn_around_it(window, tmp_path):
@@ -698,17 +713,50 @@ def test_the_edge_of_a_colony_is_drawn_around_it(window, tmp_path):
     assert drawn == pytest.approx((300, 330), abs=2)
 
 
-def test_counting_again_asks_before_discarding_markers(automatic, monkeypatch):
+def test_corrections_survive_every_kind_of_recount(start, automatic):
+    x, y, _ = COLONIES[0]
+    click(automatic, x, y, RIGHT)
     click(automatic, 400, 400)
-    before = marked(automatic)
-    automatic._fit_outline()
-    automatic._ignore_mouse(False)
-    for answer in (False, True):
-        monkeypatch.setattr(MainWindow, "confirm", lambda *_: answer)
-        QTest.mouseClick(automatic.automatic_button, LEFT)
-        automatic._ignore_mouse(False)
-        assert (marked(automatic) == before) is not answer
-    assert shown_count(automatic) == str(len(COLONIES))
+    by_hand = marked(automatic)[-1]
+
+    def corrected(count, window=automatic):
+        places = marked(window)
+        near = [p for p in places if math.dist(p, (x, y)) < 12]
+        return len(places) == count and by_hand in places and not near
+
+    assert corrected(6)
+    list(pull_slider(automatic, "smallest", 30))
+    assert corrected(4)  # two of the others are too small
+    list(pull_slider(automatic, "usable", 90))
+    assert corrected(4)
+    drag_outline(automatic, 10, 0)
+    assert corrected(4) and automatic.photograph.automatic
+    QTest.mouseClick(automatic.plate_reset_button, LEFT)
+    assert corrected(6)
+    assert corrected(6, start())
+    for count in (4, 4, 4, 6):
+        automatic.undo.trigger()
+        assert corrected(count)
+    # The count can also start over, and that can be undone as well.
+    QTest.mouseClick(automatic.clear_button, LEFT)
+    assert shown_count(automatic) is None and marked(automatic) == []
+    automatic.undo.trigger()
+    assert corrected(6)
+
+
+def test_an_automatic_count_adds_to_one_made_by_hand(window, plate_file):
+    window.open_file(plate_file)
+    x, y, _ = COLONIES[0]
+    click(window, x + 3, y)
+    click(window, 400, 400)
+    before = marked(window)
+    QTest.mouseClick(window.automatic_button, LEFT)
+    after = marked(window)
+    # The colony that was marked by hand is not counted twice.
+    assert len(after) == len(COLONIES) + 1 and set(before) <= set(after)
+    window._ignore_mouse(False)
+    window.undo.trigger()
+    assert marked(window) == before
 
 
 def test_the_mask_has_the_colonies_that_were_found(automatic, tmp_path, monkeypatch):
@@ -733,8 +781,8 @@ def test_the_mask_has_the_colonies_that_were_found(automatic, tmp_path, monkeypa
 
 
 def test_a_manual_count_has_no_mask(counting):
-    assert not counting.mask_button.isVisible()
-    assert not counting.automatic_note.isVisible()
+    assert not counting.mask_button.isEnabled() and counting.export_button.isEnabled()
+    assert counting.count_note.text() == TEXT["manual_note"][0]
 
 
 def test_the_dish_is_proposed_when_a_photograph_is_opened(window, plate_file):
@@ -755,7 +803,7 @@ def test_the_dish_is_proposed_when_a_photograph_is_opened(window, plate_file):
 # Outline
 
 
-def test_the_outline_can_be_fitted_automatically_again(window, plate_file, monkeypatch):
+def test_the_outline_can_be_fitted_automatically_again(window, plate_file):
     window.open_file(plate_file)
     found = window.photograph.outline
     window._change_outline(edits.move(found, 40, -30, window.photograph.size))
@@ -763,25 +811,11 @@ def test_the_outline_can_be_fitted_automatically_again(window, plate_file, monke
     QTest.mouseClick(window.refit_button, LEFT)
     assert window.photograph.outline == found
 
-    # Markers are lost only if the researcher agrees, and only if the outline changes.
-    QTest.mouseClick(window.start_button, LEFT)
-    window._ignore_mouse(False)
+    # The markers stay.
     click(window, 400, 400)
-    window._fit_outline()
-    window._ignore_mouse(False)
+    window._change_outline(edits.move(found, 40, -30, window.photograph.size))
     QTest.mouseClick(window.refit_button, LEFT)
-    assert len(marked(window)) == 1
-
-    moved = edits.move(found, 40, -30, window.photograph.size)
-    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
-    window._change_outline(moved)
-    window.photograph.start_counting()
-    window.photograph.add(400, 400)
-    for answer, outline in ((False, moved), (True, found)):
-        monkeypatch.setattr(MainWindow, "confirm", lambda *_: answer)
-        QTest.mouseClick(window.refit_button, LEFT)
-        assert window.photograph.outline == outline
-        assert len(marked(window)) == (not answer)
+    assert window.photograph.outline == found and len(marked(window)) == 1
 
 
 def test_the_outline_stays_when_the_dish_is_not_found(window, plate_file, monkeypatch):
@@ -796,36 +830,42 @@ def test_the_outline_stays_when_the_dish_is_not_found(window, plate_file, monkey
     assert notices == [TEXT["dish_not_found"][0]]
 
 
-def test_changing_the_outline_warns_before_discarding_markers(counting, monkeypatch):
+def test_changing_the_outline_keeps_the_markers_inside_it(counting):
     click(counting, 60, 40)
+    click(counting, 60, 60)
+    counting.canvas._notice.hide()  # that the dish was not found
     before, outline = marked(counting), counting.photograph.outline
-    questions = []
+    drag_outline(counting, 5, 0)
+    assert counting.photograph.outline.cx == pytest.approx(outline.cx + 5, abs=0.3)
+    assert marked(counting) == before
+    assert not counting.canvas._notice.isVisible()
 
-    def answer(value):
-        def confirm(self, title, body):
-            questions.append(title)
-            return value
-
-        monkeypatch.setattr(MainWindow, "confirm", confirm)
-
-    counting._fit_outline()
-    answer(False)
-    drag(counting, at(counting, 50, 50), at(counting, 60, 50))
-    assert questions == ["Discard 1 marker?"]
+    counting._change_outline(Ellipse(60, 40, 15, 15, 0))
+    assert marked(counting) == before[:1]
+    assert counting.canvas._notice.text().startswith("1 marker you placed is now")
+    counting.undo.trigger()
+    assert marked(counting) == before
+    counting.undo.trigger()
     assert (marked(counting), counting.photograph.outline) == (before, outline)
 
-    # Looking at the outline without changing it loses nothing.
-    QTest.mouseClick(counting.start_button, LEFT)
-    assert shown_count(counting) == "1"
 
-    counting._fit_outline()
-    answer(True)
-    drag(counting, at(counting, 50, 50), at(counting, 60, 50))
-    assert counting.photograph.outline.cx == pytest.approx(outline.cx + 10, abs=0.3)
-    # A plate that is not counted yet has no result, not even zero.
-    assert marked(counting) == [] and shown_count(counting) is None
-    drag(counting, at(counting, 60, 50), at(counting, 55, 50))
-    assert len(questions) == 2
+def test_the_outline_does_not_get_in_the_way_of_counting(counting):
+    canvas, outline = counting.canvas, counting.photograph.outline
+    counting._ignore_mouse(False)
+
+    def handles_at(x, y):
+        QTest.mouseMove(canvas, at(counting, x, y))
+        return canvas._handles_shown()
+
+    edge = outline.cx + outline.rx
+    assert not handles_at(60, 40) and handles_at(edge - 2, 40)
+    # A click without a drag marks a colony, even on a handle or the line.
+    for x, y in ((edge - 0.5, 40), (60, outline.cy + outline.ry - 0.5)):
+        click(counting, x, y)
+    assert len(marked(counting)) == 2 and counting.photograph.outline == outline
+    counting._stop_counting()
+    counting._ignore_mouse(False)
+    assert handles_at(60, 40)
 
 
 def test_outline_handles(window):
@@ -886,90 +926,32 @@ def test_a_drag_stops_at_the_edge_of_the_photograph():
     assert stretched.cx - stretched.rx == pytest.approx(50)
 
 
-# Steps
-
-
-def steps(window):
-    """The current step, then those that a click can open."""
-    nodes = window.nodes
-    assert all(node.isVisible() for node in nodes.values())
-    current = [name for name, node in nodes.items() if node.isChecked()]
-    return current, [name for name, node in nodes.items() if node.isEnabled()]
-
-
-def test_the_steps_show_where_we_are_and_lead_back(window):
-    assert steps(window) == ([], [])
-    window.open_file(IMAGES / "orientation_6.jpg")
-    # A count has to be started from the panel, by hand or automatically.
-    assert steps(window) == (["outline"], ["outline", "plate"])
-    QTest.mouseClick(window.count_node, LEFT)
-    assert shown_count(window) is None
-    QTest.mouseClick(window.start_button, LEFT)
-    assert steps(window) == (["count"], ["outline", "plate", "count"])
-    window._ignore_mouse(False)
-    click(window, 60, 40)
-    before = marked(window)
-
-    # Going back and forth, or clicking the current step, changes nothing.
-    panels = {
-        "outline": window.outline_step,
-        "plate": window.plate_step,
-        "count": window.count_step,
-    }
-    for name in ("outline", "outline", "plate", "plate", "count", "count"):
-        QTest.mouseClick(window.nodes[name], LEFT)
-        assert steps(window) == ([name], ["outline", "plate", "count"])
-        assert [n for n, panel in panels.items() if panel.isVisible()] == [name]
-        assert marked(window) == before
-
-    window.show_start()
-    assert steps(window) == ([], [])
-
-
-def test_a_new_outline_closes_the_count_step(counting):
-    QTest.mouseClick(counting.outline_node, LEFT)
-    counting._change_outline(Ellipse(60, 40, 45, 30, 0))
-    assert steps(counting) == (["outline"], ["outline", "plate"])
+# What the researcher checked
 
 
 def ticked(window):
-    """The steps shown as checked, which the box in the panel must agree with."""
-    names = []
-    for name, node in window.nodes.items():
-        if node.toolTip().startswith(TEXT["step_checked"][window.text.portuguese]):
-            names.append(name)
-        shown = node.icon().cacheKey()
-        assert shown == check_icon(name in names).cacheKey()
-    if window.photograph:
-        assert window.checked_box.isVisible()
-        assert window.checked_box.isChecked() == (window.step in names)
+    names = [part for part in window.checks if window.photograph.is_checked(part)]
+    for part, check in window.checks.items():
+        assert check.icon().cacheKey() == check_icon(part in names).cacheKey()
     return names
 
 
-def test_a_change_ticks_its_step(start, automatic, monkeypatch):
+def test_a_change_ticks_its_part(start, automatic):
     # petri did everything so far.
     assert ticked(automatic) == []
     x, y, _ = COLONIES[0]
     click(automatic, x, y, RIGHT)
     assert ticked(automatic) == ["count"]
-    QTest.mouseClick(automatic.plate_node, LEFT)
-    automatic._ignore_mouse(False)
-    assert ticked(automatic) == ["count"]
+    # Another count has not been checked, though the correction was brought along.
+    use_tool(automatic, "agar")
     click(automatic, 400, 400)
-    assert ticked(automatic) == ["plate", "count"]
-
-    # Another count has not been checked, but the plate is the same.
-    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
-    QTest.mouseClick(automatic.automatic_button, LEFT)
     assert ticked(automatic) == ["plate"]
-    QTest.mouseClick(automatic.outline_node, LEFT)
-    automatic._ignore_mouse(False)
-    drag(automatic, at(automatic, 400, 400), at(automatic, 440, 370))
+    drag_outline(automatic, 10, 0)
     assert ticked(automatic) == ["outline", "plate"]
-
     assert ticked(start()) == ["outline", "plate"]
-    automatic.show_start()
-    assert ticked(automatic) == []
+    for expected in (["plate"], ["count"], []):
+        automatic.undo.trigger()
+        assert ticked(automatic) == expected
 
 
 def test_undoing_every_correction_unticks_the_count(counting):
@@ -979,46 +961,55 @@ def test_undoing_every_correction_unticks_the_count(counting):
     assert ticked(counting) == []
 
 
-def test_a_step_that_needs_no_change_can_be_ticked(automatic):
+def test_the_first_marker_starts_the_count(window):
+    window.open_file(IMAGES / "orientation_6.jpg")
+    assert not window.checks["count"].isEnabled()
+    click(window, 60, 40)
+    assert shown_count(window) == "1" and ticked(window) == ["count"]
+    window.undo.trigger()
+    # Not zero, as nobody counted this plate.
+    assert shown_count(window) is None
+    window.redo.trigger()
+    assert shown_count(window) == "1"
+
+
+def test_what_needs_no_change_can_be_ticked(automatic):
     before = marked(automatic)
-    for name in ("outline", "plate", "count"):
-        QTest.mouseClick(automatic.nodes[name], LEFT)
+    for part in ("outline", "plate", "count"):
         automatic._ignore_mouse(False)
         # The second click of a double click must not take the tick away.
         for _ in range(2):
-            click_box(automatic)
-        assert name in ticked(automatic)
-    assert ticked(automatic) == ["outline", "plate", "count"]
+            click_check(automatic, part)
+        assert part in ticked(automatic)
+    assert ticked(automatic) == ["count", "outline", "plate"]
     assert marked(automatic) == before
     assert automatic.focusWidget() is automatic.canvas
-    QTest.mouseClick(automatic.language_buttons[1], LEFT)
-    assert ticked(automatic) == ["outline", "plate", "count"]
     automatic._ignore_mouse(False)
-    click_box(automatic)
+    click_check(automatic, "count")
     assert ticked(automatic) == ["outline", "plate"]
 
 
-def click_box(window):
+def click_check(window, part):
     """Through the window, which may be ignoring the mouse."""
-    box = window.checked_box
-    place = box.mapTo(window, QPoint(10, box.height() // 2))
+    check = window.checks[part]
+    if part != "count":
+        window.settings.ensureWidgetVisible(check)
+        QTest.qWait(0)
+    place = check.mapTo(window, check.rect().center())
     QTest.mouseClick(window.windowHandle(), LEFT, pos=place)
 
 
 # Describing the plate
 
 
-@pytest.fixture
-def describing(automatic):
-    QTest.mouseClick(automatic.plate_node, LEFT)
-    automatic._ignore_mouse(False)
-    return automatic
+def use_tool(window, tool):
+    QTest.mouseClick(window.tool_buttons[tool], LEFT)
 
 
 def pull_slider(window, name, value):
     """Drag the handle of a slider with the mouse, to about this value."""
     slider = window.sliders[name]
-    window.plate_step.findChild(QScrollArea).ensureWidgetVisible(slider)
+    window.settings.ensureWidgetVisible(slider)
     QTest.qWait(0)
 
     def place(value):
@@ -1036,94 +1027,117 @@ def pull_slider(window, name, value):
     yield
 
 
-def test_spots_are_placed_moved_and_removed(start, describing):
-    before = marked(describing)
-    click(describing, 400, 400)
-    QTest.mouseClick(describing.spot_buttons["colony"], LEFT)
+def test_spots_are_placed_moved_and_removed(start, automatic):
+    before = sorted(marked(automatic))
+    use_tool(automatic, "agar")
+    click(automatic, 400, 400)
+    QTest.keyClick(automatic.canvas, Qt.Key.Key_3)
+    # On a colony that has a marker, which stays where it is.
     x, y, _ = COLONIES[0]
-    click(describing, x, y)
-    drag(describing, at(describing, 400, 400), at(describing, 420, 380))
-    click(describing, 3, 3)
-    assert "outside" in describing.canvas._notice.text()
-    tuning = describing.photograph.tuning
+    click(automatic, x, y)
+    drag(automatic, at(automatic, 400, 400), at(automatic, 420, 380))
+    click(automatic, 3, 3)
+    assert "outside" in automatic.canvas._notice.text()
+    tuning = automatic.photograph.tuning
     assert tuning.places("agar") == [pytest.approx((420, 380), abs=1)]
     assert tuning.places("colony") == [pytest.approx((x, y), abs=1)]
-    # The count waits for the button, and undo is only for markers.
-    assert marked(describing) == before and shown_count(describing) == "6"
-    assert not describing.undo.isEnabled()
+    # The count follows, and here the spots only confirm it.
+    assert shown_count(automatic) == "6"
+    assert parsed_tuning(automatic.photograph.revision.row) == tuning
+    automatic.undo.trigger()
+    assert automatic.photograph.tuning.places("agar") == [
+        pytest.approx((400, 400), abs=1)
+    ]
+    automatic.redo.trigger()
 
     again = start()
     assert again.photograph.tuning == tuning
-    QTest.mouseClick(again.plate_node, LEFT)
+    # Where there is no marker, a spot can be removed with any tool.
     click(again, 420, 380, RIGHT)
+    use_tool(again, "colony")
     click(again, x, y)
     QTest.keyClick(again.canvas, Qt.Key.Key_Delete)
-    assert again.photograph.tuning == Tuning() and marked(again) == before
+    assert again.photograph.tuning == Tuning()
+    assert sorted(marked(again)) == before
 
 
-def test_a_slider_is_shown_while_dragged_and_saved_when_released(describing):
-    dragging = pull_slider(describing, "usable", 85)
+def test_another_photograph_starts_with_the_tool_for_colonies(automatic):
+    use_tool(automatic, "agar")
+    automatic.open_file(IMAGES / "orientation_6.jpg")
+    click(automatic, 60, 40)
+    assert shown_count(automatic) == "1"
+
+
+def test_the_sizes_can_be_held_against_the_colonies(automatic):
+    drawn = []
+    draw = automatic.canvas._draw_sizes
+    automatic.canvas._draw_sizes = lambda painter: (drawn.append(1), draw(painter))
+
+    def shown_at_pointer():
+        drawn.clear()
+        QTest.mouseMove(automatic.canvas, at(automatic, 400, 400))
+        automatic.canvas.grab()
+        return bool(drawn)
+
+    assert not shown_at_pointer()
+    automatic.settings.ensureWidgetVisible(automatic.sizes_box)
+    automatic.sizes_box.click()
+    assert shown_at_pointer()
+
+
+def test_a_slider_is_shown_while_dragged_and_saved_when_released(automatic):
+    dragging = pull_slider(automatic, "usable", 85)
     next(dragging)
-    assert describing.photograph.tuning == Tuning()
-    shown = describing.canvas._tuning.usable
+    assert automatic.photograph.tuning == Tuning()
+    shown = automatic.canvas._tuning.usable
     assert shown == pytest.approx(0.85, abs=0.02)
-    assert describing._slider_values["usable"].text() == f"{shown:.0%}"
+    assert automatic._slider_values["usable"].text() == f"{shown:.0%}"
     next(dragging)
-    assert describing.photograph.tuning.usable == shown
-    assert describing.focusWidget() is describing.canvas
+    assert automatic.photograph.tuning.usable == shown
+    assert automatic.focusWidget() is automatic.canvas
+    use_tool(automatic, "agar")
     # Resetting the sliders keeps the spots, which take more work.
-    click(describing, 400, 400)
-    spots = describing.photograph.tuning.spots
-    QTest.mouseClick(describing.plate_reset_button, LEFT)
-    assert describing.photograph.tuning == Tuning(spots=spots) and len(spots) == 1
-    assert describing.sliders["usable"].value() == 97
-    assert not describing.plate_reset_button.isEnabled()
+    click(automatic, 400, 400)
+    spots = automatic.photograph.tuning.spots
+    QTest.mouseClick(automatic.plate_reset_button, LEFT)
+    assert automatic.photograph.tuning == Tuning(spots=spots) and len(spots) == 1
+    assert automatic.sliders["usable"].value() == 97
+    assert not automatic.plate_reset_button.isEnabled()
 
 
-def test_the_sizes_always_leave_room_for_colonies(describing):
-    list(pull_slider(describing, "largest", 20))
-    largest = describing.photograph.tuning.largest
+def test_the_sizes_always_leave_room_for_colonies(automatic):
+    list(pull_slider(automatic, "largest", 20))
+    largest = automatic.photograph.tuning.largest
     assert largest == pytest.approx(0.02, abs=0.005)
-    list(pull_slider(describing, "smallest", 40))
-    tuning = describing.photograph.tuning
+    list(pull_slider(automatic, "smallest", 40))
+    tuning = automatic.photograph.tuning
     assert tuning.largest >= 1.5 * tuning.smallest > largest
-    list(pull_slider(describing, "largest", 10))
-    tuning = describing.photograph.tuning
+    list(pull_slider(automatic, "largest", 10))
+    tuning = automatic.photograph.tuning
     assert tuning.largest / tuning.smallest > 1.49 and tuning.largest < largest
     for name, value in (("largest", 0), ("smallest", 50)):
-        list(pull_slider(describing, name, value))
-        tuning = describing.photograph.tuning
+        list(pull_slider(automatic, name, value))
+        tuning = automatic.photograph.tuning
         assert tuning.largest / tuning.smallest > 1.49
         assert tuning.smallest >= 0.003 and tuning.largest <= 0.17
 
 
-def test_an_untouched_count_can_be_tried_again_with_other_settings(describing):
-    # The test fails if this asks to discard the markers.
-    list(pull_slider(describing, "smallest", 30))
-    QTest.mouseClick(describing.automatic_button, LEFT)
-    assert shown_count(describing) == "4"
-    assert steps(describing)[0] == ["count"]
+def test_the_count_follows_the_sliders(automatic):
+    list(pull_slider(automatic, "smallest", 30))
+    assert shown_count(automatic) == "4"
     # The count remembers what it was made with.
-    revision = describing.photograph.revision
-    assert parsed_tuning(revision.row) == describing.photograph.tuning
+    revision = automatic.photograph.revision
+    assert parsed_tuning(revision.row) == automatic.photograph.tuning
 
 
-def test_counting_again_asks_about_every_kind_of_correction(automatic, monkeypatch):
-    questions = []
-
-    def confirm(self, title, body):
-        questions.append(title)
-        return False
-
-    monkeypatch.setattr(MainWindow, "confirm", confirm)
-    for x, y, _ in COLONIES:
-        click(automatic, x, y, RIGHT)
-    automatic._count_automatically()
-    for _ in COLONIES:
-        automatic.undo.trigger()
-    automatic._count_automatically()
-    assert questions == ["Discard your corrections?", "Discard 6 markers?"]
-    assert automatic.redo.isEnabled()
+def test_a_count_by_hand_does_not_follow_the_sliders(window, plate_file):
+    window.open_file(plate_file)
+    list(pull_slider(window, "smallest", 30))
+    assert shown_count(window) is None
+    click(window, 400, 400)
+    before = marked(window)
+    list(pull_slider(window, "smallest", 10))
+    assert marked(window) == before and not window.photograph.automatic
 
 
 # Language
@@ -1139,10 +1153,9 @@ def test_changing_the_language_keeps_the_work_on_screen(qtbot, counting):
 
     QTest.mouseClick(portuguese, LEFT)
     assert "Salvar imagem" in counting.export_button.text()
-    assert "Contar" in counting.count_node.text()
+    assert counting.tool_buttons["marker"].text() == "Colônia"
     assert counting.language_buttons[1].isChecked()
     assert marked(counting) == before and shown_count(counting) == "2"
-    assert steps(counting) == (["count"], ["outline", "plate", "count"])
     QTest.qWait(50)  # The layout settles.
     assert at(counting, 60, 40) == place
     assert counting.focusWidget() is counting.canvas
@@ -1150,12 +1163,24 @@ def test_changing_the_language_keeps_the_work_on_screen(qtbot, counting):
     assert shown_count(counting) == "1"
     click(counting, 65, 40)
     assert shown_count(counting) == "2"
+    # The keys that choose a tool still work with the new texts.
+    QTest.keyClick(counting.canvas, Qt.Key.Key_2)
+    assert counting.tool_buttons["agar"].isChecked()
 
     counting.show_start()
     assert "2 colônias" in counting.start.plates.item(0).text()
     QTest.mouseClick(counting.language_buttons[0], LEFT)
     assert "2 colonies" in counting.start.plates.item(0).text()
     assert counting.start.isVisible()
+
+
+def test_the_panel_has_room_for_both_languages(counting):
+    counting.resize(counting.minimumSize())
+    for button in counting.language_buttons:
+        QTest.mouseClick(button, LEFT)
+        QTest.qWait(0)
+        area = counting.settings
+        assert area.widget().minimumSizeHint().width() <= area.viewport().width()
 
 
 def test_the_buttons_of_qt_follow_the_language(window):

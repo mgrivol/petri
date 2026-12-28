@@ -44,7 +44,7 @@ A desktop app in Python, built with PySide6, Pillow and `sqlite3`. Detection use
 
 - `src/petri/`: `gui` (the app), `domain` (pure rules, and in `tuning` what the researcher tells about a plate), `storage` (SQLite, original files), `imaging` (decoding, orientation), `detection` (the dish and the colonies), `reporting` (annotated image, mask).
 - `src/petri/detection/`: one module for each step, listed in `__init__.py`. `pipeline` puts them together, and the rest of `petri` uses only that. To replace a step, change its line there.
-- `src/petri/gui/`: `app` (startup), `photographs` (opening, counting, saving; no Qt), `outline` (reshaping the outline), `canvas` (drawing and mouse), `window` (screens and dialogs), `style` (colors, icon), `text` (both languages).
+- `src/petri/gui/`: `app` (startup), `photographs` (opening, counting, saving, undo; no Qt), `outline` (reshaping the outline), `canvas` (drawing and mouse), `window` (screens and dialogs), `style` (colors, icon), `text` (both languages).
 - `tests/`: `test_gui.py` drives the window with mouse and keyboard. `tests/fixtures/` has the photographs and the cases for the pure rules. `drawn_plate.py` draws a plate with known colonies.
 - `tools/train_detector.py`: trains `detection/model.npz` and measures the whole detector.
 
@@ -54,11 +54,14 @@ Things that are easy to break:
 
 - **Coordinates** refer to the full-size photograph after EXIF rotation, from its top-left corner. See `domain/geometry.py`.
 - **Saves** happen before a change is shown, so the window never shows work that a restart would lose. Tests must use a temporary data folder.
+- **Every change can be undone**, instead of asking before it. Anything but a single marker is saved as a new revision, through `Photograph._change`, and undoing it deletes that revision: see `storage/migrations/0006_undo.sql`. A new kind of change goes the same way.
+- **An automatic count is made again** when the outline or `Tuning` changes, and `carry_over` in `domain/corrections.py` brings the corrections along. Work done by hand must never be lost to a recount.
 - **Existing data folders must keep opening.** A former web interface shared the database, so it can hold other projects, unused columns, and finished counts, which `petri` can no longer make. Those are not edited in place: changing one opens a new draft.
 - **The model matches the steps before it.** After changing `plate`, `contrast`, `candidates` or `features`, train again. The tests on drawn plates may still pass with a model that no longer fits, so compare the measurements, update the table in `README.md`, and change `VERSION` in `pipeline.py`. What the researcher sets (`Tuning`) must leave the count as it is while nothing is set, as the model is trained that way.
 - **Zero is a real result.** Do not show it for a plate that has not been counted.
 - **Original photographs are never modified or deleted**, whether in `datasets/` or anywhere else. `petri` works on a copy in its workspace, and removing a photograph deletes only that copy.
-- **The step diagram** at the top of the window has only the steps where the researcher can do something. When you add such a step, add it there, and to `Photograph.is_checked`: only what the researcher does may tick a step, never what `petri` did on its own.
+- **One screen, without steps or modes to switch between.** Put a new control in the panel, or on the photograph itself, where it works at any time. Only the choice of what a click places changes what the mouse does.
+- **The ticks** in the panel say what the researcher checked. Only what they do may tick something, never what `petri` did on its own: see `Photograph.is_checked`.
 - **Interface text** goes in both languages: see `gui/text.py`. The language can change while the window is open, so give a widget its text with `Texts.show`, or set it in a method that runs again, such as `_refresh`. New error codes also need an entry in `PORTUGUESE_ERRORS`.
 - **Database changes** go in a new numbered file in `storage/migrations/`.
 

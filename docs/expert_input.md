@@ -25,8 +25,8 @@ Each place keeps its number, so that it can be referred to. A new one takes the 
 
 | # | Place | What the researcher knows | What it would improve | Today |
 | --- | --- | --- | --- | --- |
-| 5 | Dish outline | Where the dish is | Every later step depends on it | Yes: drag the outline, or have it fitted automatically again |
-| 6 | Usable agar | Where the rim ends and the agar begins | Colonies near the edge. Unless told otherwise, the app leaves out the outer 3% of the radius | Yes: a slider moves the edge, the same all around |
+| 5 | Dish outline | Where the dish is | Every later step depends on it | Yes: drag the outline at any time, or have the dish found again. The markers inside it stay |
+| 6 | Usable agar | Where the rim ends and the agar begins | Colonies near the edge. Unless told otherwise, the app leaves out the outer 3% of the radius | Yes: a slider moves the edge, the same all around, and the count follows |
 | 7 | Areas to ignore | Pen marks, labels, bubbles, cracks, glare | Fewer false colonies | No |
 
 ## Contrast (`contrast`)
@@ -57,7 +57,7 @@ Each place keeps its number, so that it can be referred to. A new one takes the 
 | # | Place | What the researcher knows | What it would improve | Today |
 | --- | --- | --- | --- | --- |
 | 16 | Find more or fewer | Whether a missed colony is worse than a false one | The fixed limit for a score (`CUT`) | No |
-| 17 | Certain regions | Which regions are surely right or wrong | Count again around them | No: counting again discards every correction |
+| 17 | Certain regions | Which regions are surely right or wrong | Count again around them | Partly: corrections are kept when the plate is counted again, but `petri` learns nothing from them |
 
 ## Review and training
 
@@ -65,7 +65,7 @@ Each place keeps its number, so that it can be referred to. A new one takes the 
 | --- | --- | --- | --- | --- |
 | 18 | Colony edge | Where a colony starts and ends | The mask, and any measurement of size | No: moving a marker even drops its edge |
 | 19 | Species | The species or type of each colony | The breakdown the lab wants. Label a few, suggest the rest | No |
-| 20 | Checked areas | Which areas, or the whole plate, were checked | Tell "correct" from "not looked at yet" | Partly: each step, the count among them, can be ticked as checked, and a change ticks it. Not for single areas, and nothing but the diagram uses it |
+| 20 | Checked areas | Which areas, or the whole plate, were checked | Tell "correct" from "not looked at yet" | Partly: the count, the dish and the description of the colonies can each be ticked as checked, and a change ticks them. Not for single areas, and nothing uses the ticks |
 | 21 | Corrections as examples | The right answer on the lab's own plates | A model that has learned from the lab's photographs | Partly: corrections of markers are saved, but `tools/train_detector.py` does not use them |
 
 ## Asking well

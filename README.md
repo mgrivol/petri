@@ -10,13 +10,16 @@ A desktop application, in English or Brazilian Portuguese. It starts in the lang
 
 Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
 
+Everything about a photograph is on one screen, and can be changed at any time and in any order:
+
+- **On the photograph**: the outline of the dish, the markers, and spots that show `petri` what bare agar and colonies look like. **A click marks** in the panel chooses what a click places.
+- **In the panel**: how much of the agar is usable, and how small and large a colony can be. All of it is optional.
+
+**An automatic count follows these changes.** It is made again after each one, which takes about a second, and keeps the corrections: markers placed by hand stay, and colonies that were removed stay removed. A count made by hand only loses the markers that a new outline leaves out. **Undo** takes back any change, also after a restart, so nothing asks for confirmation first.
+
 The first screen lists the photographs in two sections: those to continue with, and those not started yet. The **•••** button on a photograph, or a right click, can reset or remove it. Resetting erases everything saved about it and moves it to the second section. Removing deletes it from `petri`, with everything saved about it, whichever section it is in. The file it was opened from is never changed or deleted.
 
-Before an automatic count, the researcher can describe the plate: how much of the agar is usable, what bare agar and colonies look like, and how small and large a colony can be. All of it is optional, is saved with the photograph, and can be changed to count again.
-
-A diagram at the top always shows the current step: fitting the outline of the dish, describing the plate, or counting colonies. Click a step to go back to it. The markers stay unless the outline changes. After adjusting the outline by hand, **Fit automatically** finds the dish again.
-
-Each step in the diagram has a tick once the researcher has checked it. Changing anything in a step ticks it, and **I checked this step** ticks one that was right as it was, or takes the tick away. What `petri` does on its own never ticks a step, and a new count starts without one.
+The count, the dish and the colonies to find each have a **Checked** tick in the panel. Changing something ticks it, and a click ticks what was right as it was, or takes the tick away. What `petri` does on its own never ticks anything, and an automatic count that was made again starts without a tick.
 
 It has only been run on Linux so far. The lab uses Windows 11.
 

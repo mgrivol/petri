@@ -12,30 +12,6 @@ OUTLINE = "O contorno não é uma elipse válida dentro da imagem."
 LANGUAGES = ("EN", "BR")
 
 TEXT = {
-    # Steps, always visible
-    "step_outline": ("Fit the dish", "Ajustar o contorno"),
-    "step_outline_hint": (
-        "Go to the outline of the dish. The markers stay unless you change it.",
-        "Ir para o contorno da placa. Os marcadores permanecem se você não o alterar.",
-    ),
-    "step_plate": ("Describe the plate", "Descrever a placa"),
-    "step_plate_hint": (
-        "Optional: help the automatic count with what you know about this plate.",
-        "Opcional: ajude a contagem automática com o que você sabe sobre esta placa.",
-    ),
-    "step_count": ("Count colonies", "Contar colônias"),
-    "step_count_hint": (
-        "Go to the markers. First fit the dish and choose how to count.",
-        "Ir para os marcadores. Primeiro ajuste o contorno e escolha como contar.",
-    ),
-    "step_checked": ("✓ You checked this step.", "✓ Você já conferiu este passo."),
-    "step_not_checked": ("Not checked yet.", "Ainda não conferido."),
-    "checked": ("I checked this step", "Já conferi este passo"),
-    "checked_hint": (
-        "Shown as a tick in the steps at the top. A change you make ticks it for you.",
-        "Aparece como um sinal de conferido nos passos do topo. Uma alteração sua já o "
-        "marca.",
-    ),
     # First screen
     "intro": (
         "Count colonies in photographs of Petri dishes. Everything stays on this computer.",
@@ -61,6 +37,8 @@ TEXT = {
     "more_waiting_hint": ("Remove", "Remover"),
     "reset_plate": ("Reset photograph", "Redefinir fotografia"),
     "remove_plate": ("Remove from petri", "Remover do petri"),
+    "erase": ("Erase", "Apagar"),
+    "keep": ("Keep", "Manter"),
     "reset_title": ("Erase all work on {name}?", "Apagar todo o trabalho em {name}?"),
     "reset_body": (
         "The outline, the description of the plate and all markers will be lost, and "
@@ -97,117 +75,121 @@ TEXT = {
         "Fit the photograph to the window (Ctrl+0)",
         "Ajustar a fotografia à janela (Ctrl+0)",
     ),
-    # Fitting the outline
-    "outline_title": ("Fit the dish", "Ajuste o contorno à placa"),
-    "outline_help": (
-        "<p>The yellow outline must follow the outer edge of the dish. Drag it into "
-        "place and resize it with the handles.</p>"
-        "<p>Side handles stretch it into an ellipse; the round handle at the top rotates it.</p>"
-        "<p>Only colonies inside the outline can be marked.</p>",
-        "<p>O contorno amarelo deve seguir a borda externa da placa. Arraste-o até o "
-        "lugar e redimensione-o pelas alças.</p>"
-        "<p>As alças laterais o esticam em uma elipse; a alça redonda no topo o gira.</p>"
-        "<p>Só é possível marcar colônias dentro do contorno.</p>",
-    ),
-    "outline_refit": ("Fit automatically", "Ajustar automaticamente"),
-    "outline_reset": ("Reset to circle", "Voltar ao círculo"),
-    "dish_not_found": (
-        "The dish was not found. Fit the outline by hand.",
-        "A placa não foi encontrada. Ajuste o contorno manualmente.",
-    ),
-    # Describing the plate
-    "plate_title": ("Describe the plate", "Descreva a placa"),
-    "plate_help": (
-        "Optional. Used the next time you count automatically.",
-        "Opcional. Usado na próxima vez que você contar automaticamente.",
-    ),
-    "usable": ("Usable agar", "Ágar útil"),
-    "usable_help": (
-        "Only what is inside the dashed line is counted automatically.",
-        "Só o que está dentro da linha tracejada é contado automaticamente.",
-    ),
-    "colors": ("Colors", "Cores"),
-    "spot_agar": ("Bare agar", "Ágar livre"),
-    "spot_colony": ("Colonies", "Colônias"),
-    "spot_agar_help": (
-        "Click a few spots of bare agar on the photograph, above all between crowded "
-        "colonies. Right-click a spot to remove it.",
-        "Clique em alguns pontos de ágar livre na fotografia, principalmente entre "
-        "colônias muito próximas. Clique com o botão direito em um ponto para removê-lo.",
-    ),
-    "spot_colony_help": (
-        "Click one or more colonies of each color. Anything of another color is then "
-        "ignored. Right-click a spot to remove it.",
-        "Clique em uma ou mais colônias de cada cor. O que tiver outra cor será "
-        "ignorado. Clique com o botão direito em um ponto para removê-lo.",
-    ),
-    "sizes": ("Colony size", "Tamanho das colônias"),
-    "smallest": ("Smallest", "Menor"),
-    "largest": ("Largest", "Maior"),
-    "sizes_help": (
-        "Point at a colony to compare it with the two white circles. The millimeters "
-        "are for a dish 90 mm wide.",
-        "Aponte para uma colônia para compará-la com os dois círculos brancos. Os "
-        "milímetros valem para uma placa de 90 mm.",
-    ),
-    "plate_reset": ("Reset sliders", "Restaurar controles"),
-    "count_automatically": ("Count automatically", "Contar automaticamente"),
-    "count": ("Count by hand", "Contar manualmente"),
-    "keep_counting": ("Keep counting", "Continuar contando"),
-    "discard_title_none": (
-        "Discard your corrections?",
-        "Descartar suas correções?",
-    ),
-    "discard_title_one": ("Discard 1 marker?", "Descartar 1 marcador?"),
-    "discard_title_many": (
-        "Discard {count} markers?",
-        "Descartar {count} marcadores?",
-    ),
-    "discard_body": (
-        "A different outline starts a new, empty count. The markers already on this "
-        "photograph will be lost, and this cannot be undone.",
-        "Um contorno diferente inicia uma contagem nova e vazia. Os marcadores que já "
-        "estão nesta fotografia serão perdidos, e isso não pode ser desfeito.",
-    ),
-    "discard_automatic_body": (
-        "An automatic count starts from the beginning. The markers and corrections "
-        "on this photograph will be lost, and this cannot be undone.",
-        "Uma contagem automática começa do zero. Os marcadores e as correções desta "
-        "fotografia serão perdidos, e isso não pode ser desfeito.",
-    ),
-    "discard": ("Discard", "Descartar"),
-    "keep": ("Keep", "Manter"),
-    # Counting
-    "current_count": ("Current count", "Contagem atual"),
-    "autosave": (
-        "Everything is saved automatically.",
-        "Tudo é salvo automaticamente.",
+    # The count
+    "count_title": ("Count", "Contagem"),
+    "not_counted_note": (
+        "Not counted yet. Click a colony to count by hand, or let petri start.",
+        "Ainda sem contagem. Clique em uma colônia para contar manualmente ou deixe o "
+        "petri começar.",
     ),
     "automatic_note": (
-        "<p><b>Counted automatically. Check it.</b> Small or crowded colonies may be "
-        "missing. On an overgrown plate the number means nothing.</p>"
-        "<p>If many are wrong, describe the plate in step 2 and count again.</p>",
-        "<p><b>Contagem automática. Confira.</b> Colônias pequenas ou muito próximas "
-        "podem faltar. Em uma placa tomada por colônias, o número não significa nada.</p>"
-        "<p>Se muitas estiverem erradas, descreva a placa no passo 2 e conte de novo.</p>",
+        "Counted automatically: check it. Small or crowded colonies may be missing, and "
+        "on an overgrown plate the number means nothing.",
+        "Contagem automática: confira. Colônias pequenas ou muito próximas podem faltar, "
+        "e em uma placa tomada por colônias o número não significa nada.",
     ),
-    "count_help": (
-        "<p><b>Click</b> a colony to mark it.</p>"
-        "<p><b>Drag</b> a marker to move it.</p>"
-        "<p><b>Right-click</b> a marker to remove it, or select it and press "
-        "<b>Delete</b>.</p>"
-        "<p><b>Scroll</b> to zoom. <b>Drag</b> the photograph to move around.</p>"
-        "<p>Hold <b>H</b> to hide the markers.</p>",
-        "<p><b>Clique</b> em uma colônia para marcar.</p>"
-        "<p><b>Arraste</b> um marcador para mover.</p>"
-        "<p><b>Clique com o botão direito</b> em um marcador para remover, ou "
-        "selecione e pressione <b>Delete</b>.</p>"
-        "<p><b>Role</b> para dar zoom. <b>Arraste</b> a fotografia para navegar.</p>"
-        "<p>Segure <b>H</b> para ocultar os marcadores.</p>",
+    "manual_note": ("Counted by hand.", "Contagem manual."),
+    "count_automatically": ("Count automatically", "Contar automaticamente"),
+    "count": ("Count by hand", "Contar manualmente"),
+    "clear": ("Clear count", "Limpar contagem"),
+    "clear_hint": (
+        "Remove every marker and correction, to start again. Undo brings them back.",
+        "Remover todos os marcadores e correções, para recomeçar. Desfazer os traz de "
+        "volta.",
     ),
+    "checked": ("Checked", "Conferido"),
+    "checked_hint": (
+        "Click when you have checked this. A change you make here ticks it for you.",
+        "Clique quando tiver conferido. Uma alteração sua aqui já o marca.",
+    ),
+    "is_checked": ("✓ You checked this.", "✓ Você já conferiu isto."),
+    "is_not_checked": ("Not checked yet.", "Ainda não conferido."),
+    # What a click does
+    "click_marks": ("A click marks", "Um clique marca"),
+    "tool_marker": ("Colony", "Colônia"),
+    "tool_marker_hint": (
+        "Count the colonies you click (1)",
+        "Contar as colônias em que você clicar (1)",
+    ),
+    "tool_marker_help": (
+        "<b>Drag</b> a marker to move it. <b>Right-click</b> it to remove it. "
+        "<b>Scroll</b> to zoom, <b>drag</b> to move around, hold <b>H</b> to hide the "
+        "marks.",
+        "<b>Arraste</b> um marcador para mover. <b>Clique com o botão direito</b> para "
+        "remover. <b>Role</b> para dar zoom, <b>arraste</b> para navegar, segure "
+        "<b>H</b> para ocultar as marcas.",
+    ),
+    "tool_agar": ("Agar", "Ágar"),
+    "tool_agar_hint": (
+        "Show petri what bare agar looks like (2)",
+        "Mostrar ao petri como é o ágar livre (2)",
+    ),
+    "tool_agar_help": (
+        "Click a few spots of <b>bare agar</b>, above all between crowded colonies. "
+        "They help the automatic count and are not counted. <b>Right-click</b> a spot "
+        "to remove it.",
+        "Clique em alguns pontos de <b>ágar livre</b>, principalmente entre colônias "
+        "muito próximas. Eles ajudam a contagem automática e não são contados. "
+        "<b>Clique com o botão direito</b> em um ponto para removê-lo.",
+    ),
+    "tool_colony": ("Color", "Cor"),
+    "tool_colony_hint": (
+        "Show petri the color of the colonies (3)",
+        "Mostrar ao petri a cor das colônias (3)",
+    ),
+    "tool_colony_help": (
+        "Click a colony of <b>each color</b>. The automatic count then ignores other "
+        "colors. These spots are not counted. <b>Right-click</b> a spot to remove it.",
+        "Clique em uma colônia de <b>cada cor</b>. A contagem automática ignora então as "
+        "outras cores. Estes pontos não são contados. <b>Clique com o botão direito</b> "
+        "em um ponto para removê-lo.",
+    ),
+    # The dish
+    "outline_title": ("Dish", "Placa"),
+    "outline_help": (
+        "The yellow line must follow the outer edge of the dish. Drag the line to move "
+        "it, or its handles to reshape it.",
+        "A linha amarela deve seguir a borda externa da placa. Arraste a linha para "
+        "movê-la, ou as alças para mudar a forma.",
+    ),
+    "outline_refit": ("Find it again", "Achar de novo"),
+    "outline_reset": ("Make a circle", "Tornar círculo"),
+    "dish_not_found": (
+        "The dish was not found. Fit the yellow outline by hand.",
+        "A placa não foi encontrada. Ajuste o contorno amarelo manualmente.",
+    ),
+    "left_out_one": (
+        "1 marker you placed is now outside the outline, and was removed.",
+        "1 marcador seu ficou fora do contorno e foi removido.",
+    ),
+    "left_out_many": (
+        "{count} markers you placed are now outside the outline, and were removed.",
+        "{count} marcadores seus ficaram fora do contorno e foram removidos.",
+    ),
+    # The plate
+    "plate_title": ("Colonies to find", "Colônias a encontrar"),
+    "plate_help": (
+        "Optional. An automatic count follows every change, and keeps your corrections.",
+        "Opcional. A contagem automática segue cada alteração e mantém suas correções.",
+    ),
+    "usable": ("Usable agar (dashed line)", "Ágar útil (linha tracejada)"),
+    "smallest": ("Smallest colony", "Menor colônia"),
+    "largest": ("Largest colony", "Maior colônia"),
+    "sizes_at_pointer": (
+        "Show both sizes at the pointer",
+        "Mostrar tamanhos no cursor",
+    ),
+    "sizes_at_pointer_hint": (
+        "Two white circles to hold against the colonies. The millimeters are for a dish "
+        "90 mm wide.",
+        "Dois círculos brancos para comparar com as colônias. Os milímetros valem para "
+        "uma placa de 90 mm.",
+    ),
+    "plate_reset": ("Reset sliders", "Restaurar controles"),
+    # Files
     "export": ("Save annotated image…", "Salvar imagem anotada…"),
     "export_name": ("{name} count", "{name} contagem"),
-    "export_mask": ("Save colony mask…", "Salvar máscara das colônias…"),
+    "export_mask": ("Save mask…", "Salvar máscara…"),
     "mask_hint": (
         "A black and white image of the colonies with a blue edge. Colonies marked by "
         "hand are not in it.",

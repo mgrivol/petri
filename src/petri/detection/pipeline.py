@@ -11,7 +11,7 @@ from petri.detection import dish
 from petri.detection.candidates import Candidates, propose
 from petri.detection.contrast import measure_contrast
 from petri.detection.plate import Plate, flatten
-from petri.detection.scoring import score
+from petri.detection.scoring import limit_size, score
 from petri.detection.selection import select
 from petri.domain.corrections import Point
 from petri.domain.geometry import Ellipse, contains
@@ -40,18 +40,43 @@ def find_colonies(
     photograph: Image.Image, outline: Ellipse, tuning: Tuning = Tuning()
 ) -> list[Colony]:
     """The colonies inside the outline, in the coordinates of the photograph."""
-    plate = flatten(np.asarray(photograph), outline, tuning.usable)
+    return Detector(photograph).find_colonies(outline, tuning)
 
-    def spots(kind: SpotKind) -> np.ndarray:
-        # The outline may have changed since they were placed.
-        places = [place for place in tuning.places(kind) if contains(outline, *place)]
-        return plate.from_photograph(np.array(places, float).reshape(-1, 2))
 
-    contrast = measure_contrast(plate, spots("agar"), spots("colony"))
-    candidates = propose(contrast)
-    scores = score(candidates, contrast, tuning.smallest, tuning.largest)
-    chosen = select(candidates.parent, candidates.is_piece, scores)
-    return [_colony(candidates, index, plate) for index in chosen]
+class Detector:
+    """Counts one photograph again and again, while the researcher tries settings.
+
+    It remembers the slow steps, which the limits of the size do not change.
+    """
+
+    def __init__(self, photograph: Image.Image) -> None:
+        self._pixels = np.asarray(photograph)
+        self._settings: object = None
+        self._scored: tuple[Plate, Candidates, np.ndarray]
+
+    def find_colonies(self, outline: Ellipse, tuning: Tuning) -> list[Colony]:
+        settings = (outline, tuning.usable, tuning.spots)
+        if settings != self._settings:
+            self._scored = self._score(outline, tuning)
+            self._settings = settings
+        plate, candidates, scores = self._scored
+        scores = limit_size(scores, candidates, tuning.smallest, tuning.largest)
+        chosen = select(candidates.parent, candidates.is_piece, scores)
+        return [_colony(candidates, index, plate) for index in chosen]
+
+    def _score(
+        self, outline: Ellipse, tuning: Tuning
+    ) -> tuple[Plate, Candidates, np.ndarray]:
+        plate = flatten(self._pixels, outline, tuning.usable)
+
+        def spots(kind: SpotKind) -> np.ndarray:
+            # The outline may have changed since they were placed.
+            places = [p for p in tuning.places(kind) if contains(outline, *p)]
+            return plate.from_photograph(np.array(places, float).reshape(-1, 2))
+
+        contrast = measure_contrast(plate, spots("agar"), spots("colony"))
+        candidates = propose(contrast)
+        return plate, candidates, score(candidates, contrast)
 
 
 def _colony(candidates: Candidates, index: int, plate: Plate) -> Colony:

@@ -17,7 +17,6 @@ from petri.detection.candidates import Candidates
 from petri.detection.contrast import Contrast
 from petri.detection.features import describe
 from petri.detection.plate import RADIUS
-from petri.domain.tuning import Tuning
 
 MODEL = "model.npz"
 
@@ -59,18 +58,17 @@ def _model() -> Trees:
         return Trees.load(source)
 
 
-def score(
-    candidates: Candidates,
-    contrast: Contrast,
-    smallest: float = Tuning.smallest,
-    largest: float = Tuning.largest,
+def score(candidates: Candidates, contrast: Contrast) -> np.ndarray:
+    return _model().predict(describe(candidates, contrast))
+
+
+def limit_size(
+    scores: np.ndarray, candidates: Candidates, smallest: float, largest: float
 ) -> np.ndarray:
     """The sizes are diameters of a colony, relative to that of the dish.
 
-    A region of another size scores nothing, but is still described: the model has
+    A region of another size scores nothing, but was still described: the model has
     learned what the neighbors of a colony look like, whatever they are.
     """
-    scores = _model().predict(describe(candidates, contrast))
     diameter = np.sqrt(candidates.area / np.pi) / RADIUS
-    scores[(diameter < smallest) | (diameter > largest)] = 0
-    return scores
+    return np.where((diameter < smallest) | (diameter > largest), 0, scores)

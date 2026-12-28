@@ -1,4 +1,5 @@
-"""The photograph with its outline and markers, and everything done with the mouse.
+"""The photograph with its outline, markers and spots, and everything done with the
+mouse. All of it can be edited at any time: there are no steps to switch between.
 
 Positions are kept in the photograph's own coordinates (see domain/geometry.py) and
 turned into window positions only to draw them, so zooming cannot move a marker.
@@ -38,19 +39,23 @@ OUTLINE = QColor("#ffe45c")
 MARKER = QColor("#ff6ee0")
 SHAPE = QColor("#4fe3ff")
 SELECTED = QColor("#ffffff")
-# Only on the screen: places that show the researcher's agar and colonies.
+# Only on the screen: places where the researcher showed the agar and the colonies.
 SPOTS = {"agar": QColor("#8dff7a"), "colony": QColor("#ffa04d")}
 
 # Sizes in screen pixels, whatever the zoom.
 MARKER_ARM = 9.0
 SMALLEST_ARM = 4.0
+SPOT_RADIUS = 6.0
 HANDLE_REACH = 14
 HANDLE_SIZE = 11
+LINE_REACH = 6
 ROTATE_DISTANCE = 30
+# While counting, the handles are shown only when the pointer is this close to the
+# outline, so that they do not hide colonies. This includes the one that rotates.
+HANDLES_FROM = 48
 SMALLEST_RADIUS = 20
-# Room around the fitted photograph. Handles of an outline at its edge need more.
-FIT_MARGIN = 12
-HANDLES_MARGIN = 44
+# Room around the fitted photograph, for the handles of an outline at its edge.
+FIT_MARGIN = 40
 # Travel that separates a drag from a click with an unsteady hand.
 CLICK_TRAVEL = 6
 
@@ -80,7 +85,7 @@ class Gesture:
     # What is being dragged. With neither, the photograph is panned.
     marker: Marker | None = None
     outline_part: edits.Side | str | None = None
-    # A click without a drag adds a marker.
+    # A click without a drag adds a marker or a spot, also on the outline's handles.
     adds_marker: bool = False
     moved: bool = False
 
@@ -107,11 +112,18 @@ class Canvas(QWidget):
 
         self._outline: Ellipse | None = None
         self._markers: Sequence[Marker] = ()
+        self._spots: Sequence[Marker] = ()
         self._shapes: list[QPolygonF] = []  # in the photograph's own coordinates
-        self._fitting_outline = False
-        self._tuning: Tuning | None = None  # only while the plate is described
+        self._always_handles = False
+        self._tuning = Tuning()
         self._pointer: QPointF | None = None
         self.selected: str | None = None
+        # What a click is for. Markers are out of reach while placing spots, as a spot
+        # often belongs on a colony that has one.
+        self.placing_spots = False
+        # The circles with the smallest and largest size, and while a slider moves.
+        self.sizes_at_pointer = False
+        self._changing_sizes = False
 
         self._gesture: Gesture | None = None
         # Shown while dragging, and gone unless the window accepts the change.
@@ -153,27 +165,27 @@ class Canvas(QWidget):
         self,
         outline: Ellipse,
         markers: Sequence[Marker],
-        fitting_outline: bool,
-        shapes: Iterable[Sequence[Point]] = (),
-        tuning: Tuning | None = None,
+        shapes: Iterable[Sequence[Point]],
+        tuning: Tuning,
+        always_handles: bool,
     ) -> None:
-        """With `tuning`, the markers are its spots."""
         self._outline = outline
         self._markers = markers
         self._shapes = [QPolygonF([QPointF(x, y) for x, y in edge]) for edge in shapes]
-        self._fitting_outline = fitting_outline
         self._tuning = tuning
+        self._spots = tuning.spots
+        self._always_handles = always_handles
+        self._changing_sizes = False
         self._cancel_gesture()
-        if self._fitted:
-            self.fit()
-        if fitting_outline or self._selected_marker() is None:
+        if self._selected_marker() is None:
             self.selected = None
         self._update_cursor()
         self.update()
 
-    def preview(self, tuning: Tuning) -> None:
-        """Show the limits of the agar and of the colonies while they are changed."""
+    def preview(self, tuning: Tuning, sizes: bool) -> None:
+        """Show the usable agar, or the sizes, while a slider moves."""
         self._tuning = tuning
+        self._changing_sizes = sizes
         self.update()
 
     def notify(self, text: str) -> None:
@@ -193,7 +205,8 @@ class Canvas(QWidget):
         )
 
     def _selected_marker(self) -> Marker | None:
-        return next((m for m in self._markers if m.id == self.selected), None)
+        everything = (*self._markers, *self._spots)
+        return next((m for m in everything if m.id == self.selected), None)
 
     # Viewport: `scale` is window pixels per photograph pixel
 
@@ -205,10 +218,9 @@ class Canvas(QWidget):
 
     def _fit_scale(self) -> float:
         width, height = self._size
-        margin = HANDLES_MARGIN if self._fitting_outline else FIT_MARGIN
         return min(
-            max(self.width() - 2 * margin, 1) / width,
-            max(self.height() - 2 * margin, 1) / height,
+            max(self.width() - 2 * FIT_MARGIN, 1) / width,
+            max(self.height() - 2 * FIT_MARGIN, 1) / height,
         )
 
     def fit(self) -> None:
@@ -264,8 +276,10 @@ class Canvas(QWidget):
             self._draw_outline(painter, self._reshaped or self._outline)
             self._draw_shapes(painter)
             self._draw_markers(painter)
-            if self._tuning:
-                self._draw_sizes(painter, self._tuning)
+            self._draw_spots(painter)
+            self._draw_selection(painter)
+            if self._changing_sizes or (self.sizes_at_pointer and self._pointer):
+                self._draw_sizes(painter)
 
     def _draw_photograph(self, painter: QPainter) -> None:
         reduction = 1 / (self.scale * self.devicePixelRatioF())
@@ -287,29 +301,44 @@ class Canvas(QWidget):
         painter.drawPixmap(target, pixmap, QRectF(x0, y0, x1 - x0, y1 - y0))
 
     def _draw_outline(self, painter: QPainter, outline: Ellipse) -> None:
+        usable = self._tuning.usable
         ellipse = self._ellipse(outline)
-        if self._fitting_outline:
-            _stroke(painter, ellipse, OUTLINE)
-            self._draw_handles(painter, outline)
-            return
-        counted = ellipse
-        if self._tuning:
-            usable = self._tuning.usable
-            counted = self._ellipse(
-                replace(outline, rx=outline.rx * usable, ry=outline.ry * usable)
-            )
-        # Darken what is not counted: the photograph minus the ellipse.
-        photograph = QRectF(self.to_window(0, 0), self.to_window(*self._size))
-        visible = photograph.intersected(QRectF(self.rect()))
-        outside = QPainterPath(counted)
-        outside.addRect(visible)
-        painter.setClipRect(visible)
-        painter.fillPath(outside, SHADE)
-        painter.setClipping(False)
+        counted = self._ellipse(
+            replace(outline, rx=outline.rx * usable, ry=outline.ry * usable)
+        )
+        if not self._reshaped:
+            # Darken what is not counted: the photograph minus the ellipse.
+            photograph = QRectF(self.to_window(0, 0), self.to_window(*self._size))
+            visible = photograph.intersected(QRectF(self.rect()))
+            outside = QPainterPath(counted)
+            outside.addRect(visible)
+            painter.setClipRect(visible)
+            painter.fillPath(outside, SHADE)
+            painter.setClipping(False)
         _stroke(painter, ellipse, OUTLINE)
-        if self._tuning:
-            painter.strokePath(counted, QPen(HALO, 4))
-            painter.strokePath(counted, QPen(OUTLINE, 2, Qt.PenStyle.DashLine))
+        painter.strokePath(counted, QPen(HALO, 3))
+        painter.strokePath(counted, QPen(OUTLINE, 1.5, Qt.PenStyle.DashLine))
+        if self._handles_shown():
+            self._draw_handles(painter, outline)
+
+    def _handles_shown(self) -> bool:
+        if self._gesture:
+            return self._always_handles or self._reshaped is not None
+        near = self._pointer and self._from_outline(self._pointer) <= HANDLES_FROM
+        return self._always_handles or bool(near)
+
+    def _from_outline(self, point: QPointF) -> float:
+        """About how far a point of the window is from the line of the outline."""
+        outline = self._outline
+        x, y = self.to_photograph(point)
+        angle = math.radians(outline.angle_deg)
+        dx, dy = x - outline.cx, y - outline.cy
+        along_x = (dx * math.cos(angle) + dy * math.sin(angle)) / outline.rx
+        along_y = (dy * math.cos(angle) - dx * math.sin(angle)) / outline.ry
+        share = math.hypot(along_x, along_y)
+        if share < 0.1:  # the middle, from where every direction is far
+            return min(outline.rx, outline.ry) * self.scale
+        return abs(1 - 1 / share) * math.hypot(dx, dy) * self.scale
 
     def _ellipse(self, outline: Ellipse) -> QPainterPath:
         center = self.to_window(outline.cx, outline.cy)
@@ -320,12 +349,12 @@ class Canvas(QWidget):
         turn = QTransform().translate(center.x(), center.y()).rotate(outline.angle_deg)
         return turn.map(level)
 
-    def _draw_sizes(self, painter: QPainter, tuning: Tuning) -> None:
+    def _draw_sizes(self, painter: QPainter) -> None:
         """The smallest and largest colony, to be held against those in the photograph."""
         center = self._pointer or QPointF(self.width() / 2, self.height() / 2)
         dish = math.sqrt(self._outline.rx * self._outline.ry) * self.scale
         circles = QPainterPath()
-        for size in (tuning.smallest, tuning.largest):
+        for size in (self._tuning.smallest, self._tuning.largest):
             circles.addEllipse(center, size * dish, size * dish)
         _stroke(painter, circles, SELECTED, 1)
 
@@ -362,22 +391,31 @@ class Canvas(QWidget):
 
     def _draw_markers(self, painter: QPainter) -> None:
         arm = self._marker_arm()
-        paths: dict[str | None, QPainterPath] = {}
+        crosses = QPainterPath()
         for marker in self._markers:
-            crosses = paths.setdefault(getattr(marker, "kind", None), QPainterPath())
             center = self._marker_position(marker)
             x, y = center.x(), center.y()
             crosses.moveTo(x - arm, y)
             crosses.lineTo(x + arm, y)
             crosses.moveTo(x, y - arm)
             crosses.lineTo(x, y + arm)
-        for kind, crosses in paths.items():
-            color = SPOTS[kind] if kind else MARKER
-            _stroke(painter, crosses, color, 1 + 1.5 * arm / MARKER_ARM)
+        _stroke(painter, crosses, MARKER, 1 + 1.5 * arm / MARKER_ARM)
+
+    def _draw_spots(self, painter: QPainter) -> None:
+        """Rings, to tell them from the markers that are counted."""
+        for kind, color in SPOTS.items():
+            rings = QPainterPath()
+            for spot in self._spots:
+                if spot.kind == kind:
+                    center = self._marker_position(spot)
+                    rings.addEllipse(center, SPOT_RADIUS, SPOT_RADIUS)
+            _stroke(painter, rings, color, 2.5)
+
+    def _draw_selection(self, painter: QPainter) -> None:
         if selected := self._selected_marker():
             ring = QPainterPath()
-            center = self._marker_position(selected)
-            ring.addEllipse(center, arm + 6, arm + 6)
+            reach = self._marker_arm() + 6
+            ring.addEllipse(self._marker_position(selected), reach, reach)
             _stroke(painter, ring, SELECTED)
 
     def _marker_arm(self) -> float:
@@ -390,20 +428,29 @@ class Canvas(QWidget):
 
     def _marker_position(self, marker: Marker) -> QPointF:
         """Where to draw a marker, which may be on its way to another place."""
-        if self._dragged_to and self._gesture.marker.id == marker.id:
+        if self._dragged_to and self._gesture and self._gesture.marker.id == marker.id:
             return self.to_window(*self._dragged_to)
         return self.to_window(marker.x, marker.y)
 
     # Hit testing
 
     def marker_at(self, point: QPointF) -> Marker | None:
+        """The marker or spot that a click here would take."""
+        if self.placing_spots:
+            return self._nearest(self._spots, point, SPOT_RADIUS)
+        marker = self._nearest(self._markers, point, self._marker_arm())
+        return marker or self._nearest(self._spots, point, SPOT_RADIUS)
+
+    def _nearest(
+        self, markers: Sequence[Marker], point: QPointF, reach: float
+    ) -> Marker | None:
         x, y = self.to_photograph(point)
 
         def distance(marker: Marker) -> float:
             return math.hypot(marker.x - x, marker.y - y)
 
-        nearest = min(self._markers, key=distance, default=None)
-        if nearest and distance(nearest) * self.scale <= self._marker_arm() + 2:
+        nearest = min(markers, key=distance, default=None)
+        if nearest and distance(nearest) * self.scale <= reach + 2:
             return nearest
         return None
 
@@ -425,8 +472,7 @@ class Canvas(QWidget):
         part = min(handles, key=lambda key: QLineF(point, handles[key]).length())
         if QLineF(point, handles[part]).length() <= HANDLE_REACH:
             return part
-        inside = contains(self._outline, *self.to_photograph(point))
-        return WHOLE if inside else None
+        return WHOLE if self._from_outline(point) <= LINE_REACH else None
 
     # Mouse. Dragging anything that cannot be edited moves the photograph.
 
@@ -446,16 +492,16 @@ class Canvas(QWidget):
         editable = not self._overlay_hidden and not self._space
         if button == Qt.MouseButton.RightButton:
             marker = self.marker_at(point)
-            if marker and editable and not self._fitting_outline:
+            if marker and editable:
                 self.marker_removed.emit(marker)
             return
         if button == Qt.MouseButton.LeftButton and editable:
-            if self._fitting_outline:
+            gesture.marker = self.marker_at(point)
+            self.selected = gesture.marker.id if gesture.marker else None
+            if gesture.marker is None:
                 gesture.outline_part = self.outline_part_at(point)
-            else:
-                gesture.marker = self.marker_at(point)
-                gesture.adds_marker = gesture.marker is None
-                self.selected = gesture.marker.id if gesture.marker else None
+                inside = contains(self._outline, *gesture.grabbed)
+                gesture.adds_marker = inside or gesture.outline_part is None
         elif button not in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
             return
         self._gesture = gesture
@@ -468,9 +514,12 @@ class Canvas(QWidget):
         super().leaveEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
+        handles = self._handles_shown() if self._outline else False
         self._pointer = event.position()
-        if self._tuning:
-            self.update()  # The circles follow the pointer.
+        if self.sizes_at_pointer or (
+            self._outline and handles != self._handles_shown()
+        ):
+            self.update()
         self._drag(event.position())
         self._update_cursor(event.position())
 
@@ -518,7 +567,7 @@ class Canvas(QWidget):
         if dragged_to:
             self.marker_moved.emit(gesture.marker, *dragged_to)
         elif self._reshaped:
-            # Still drawn while the window asks about the markers it would discard.
+            # Still drawn while the colonies are counted again.
             self.outline_changed.emit(self._reshaped)
         elif gesture.adds_marker and not gesture.moved:
             self.clicked.emit(*gesture.grabbed)
@@ -582,10 +631,8 @@ class Canvas(QWidget):
             if not (part or marker) and (gesture.moved or not gesture.adds_marker):
                 return Qt.CursorShape.ClosedHandCursor
         elif self._outline and not self._space and not self._overlay_hidden:
-            if self._fitting_outline:
-                part = self.outline_part_at(point)
-            else:
-                marker = self.marker_at(point)
+            marker = self.marker_at(point)
+            part = None if marker else self.outline_part_at(point)
         if part == WHOLE:
             return Qt.CursorShape.SizeAllCursor
         if marker or part == ROTATE:
@@ -594,7 +641,7 @@ class Canvas(QWidget):
             direction = math.degrees(math.atan2(part[1], part[0]))
             eighth = round((direction + self._outline.angle_deg) / 45)
             return RESIZE_CURSORS[eighth % 4]
-        adds = not (self._fitting_outline or self._space or self._overlay_hidden)
+        adds = not (self._space or self._overlay_hidden)
         if adds and self._outline:
             if contains(self._outline, *self.to_photograph(point)):
                 return Qt.CursorShape.CrossCursor

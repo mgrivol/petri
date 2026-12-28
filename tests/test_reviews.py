@@ -48,30 +48,30 @@ def test_a_confirmed_outline_is_not_a_count(library, photograph):
 def test_save_undo_and_branch(library, draft):
     repository, revision_id = library.repository, draft.revision.row["id"]
     assert draft.revision.row["source"] == "manual"
-    first = repository.save_edits(revision_id, 2, 0, [add(1), add(2)])
-    assert first.row["save_sequence"] == 3
-    repository.save_edits(revision_id, 3, 1, [])  # undo
-    repository.save_edits(revision_id, 4, 1, [add(2)])  # redo, same operation
-    last = repository.save_edits(revision_id, 5, 1, [add(3)])  # undo and branch
+    first = repository.save_edits(revision_id, 1, 0, [add(1), add(2)])
+    assert first.row["save_sequence"] == 2
+    repository.save_edits(revision_id, 2, 1, [])  # undo
+    repository.save_edits(revision_id, 3, 1, [add(2)])  # redo, same operation
+    last = repository.save_edits(revision_id, 4, 1, [add(3)])  # undo and branch
 
     assert marker_ids(last) == ["m1", "m3"]
-    assert last.row["save_sequence"] == 6
+    assert last.row["save_sequence"] == 5
     assert repository.revision(revision_id) == last
 
 
 def test_rejected_saves_change_nothing(library, draft):
     repository, revision_id = library.repository, draft.revision.row["id"]
-    before = repository.save_edits(revision_id, 2, 0, [add(1)])
+    before = repository.save_edits(revision_id, 1, 0, [add(1)])
 
     with refused("stale_sequence"):
-        repository.save_edits(revision_id, 2, 0, [add(2)])
+        repository.save_edits(revision_id, 1, 0, [add(2)])
     for keep, append in (
         (5, []),
         (1, [add(2), add(3, x=1, y=1)]),
         (1, [add(1)]),
     ):
         with refused("invalid_edit"):
-            repository.save_edits(revision_id, 3, keep, append)
+            repository.save_edits(revision_id, 2, keep, append)
     assert repository.revision(revision_id) == before
 
 
@@ -105,12 +105,46 @@ def test_an_outline_finished_before_counting_can_still_be_counted(settings, phot
     assert photograph.outline == OUTLINE and len(photograph.markers) == 1
 
 
-def test_changed_outline_starts_empty(library, draft):
+def test_every_kind_of_change_can_be_undone_after_a_restart(settings, photograph):
+    def state(shown):
+        places = [(marker.x, marker.y) for marker in shown.markers]
+        return shown.outline, shown.tuning, shown.counting, places, checked(shown)
+
+    photograph.set_outline(OUTLINE)
+    photograph.start_counting()
+    changes = [
+        lambda: photograph.add(60, 40),
+        lambda: photograph.add(30, 40),
+        lambda: photograph.set_outline(Ellipse(60, 40, 20, 38, 0)),
+        lambda: photograph.set_tuning(Tuning(usable=0.9)),
+        lambda: photograph.add_spot("agar", 60, 45),
+        lambda: photograph.add(60, 50),
+        photograph.stop_counting,
+        lambda: photograph.add(50, 40),
+    ]
+    states = [state(photograph)]
+    for change in changes:
+        change()
+        states.append(state(photograph))
+    again = Library(settings).open(photograph.plate["id"])
+    for expected in reversed(states[:-1]):
+        again.undo()
+        assert state(again) == expected
+    for expected in states[1:]:
+        again.redo()
+        assert state(again) == expected
+    assert not again.can_redo
+    assert state(Library(settings).open(photograph.plate["id"])) == states[-1]
+
+
+def test_undoing_past_a_finished_count_leaves_it_as_it_was(settings, draft):
     draft.add(60, 40)
-    earlier = draft.revision
+    finish(settings, draft)
+    finished = draft.revision
     draft.set_outline(Ellipse(60, 40, 40, 38, 0))
-    assert (draft.revision.corrections, draft.counting) == ([], False)
-    assert library.repository.revision(earlier.row["id"]) == earlier
+    assert len(draft.markers) == 1 and draft.revision.row["status"] == "draft"
+    draft.undo()
+    assert draft.revision == finished
 
 
 def test_restart_restores_the_last_commit(settings, draft):
@@ -147,6 +181,7 @@ def test_a_data_folder_from_before_automatic_counts_opens(settings, draft):
            ALTER TABLE plates DROP COLUMN outline_checked;
            ALTER TABLE plates DROP COLUMN tuning_checked;
            ALTER TABLE revisions DROP COLUMN checked;
+           ALTER TABLE revisions DROP COLUMN undo;
            PRAGMA user_version = 1;""")
     connection.close()
 
@@ -164,17 +199,18 @@ def test_an_automatic_count_is_saved_whole(library, settings, photograph):
         Marker("a", 60.0, 40.0): [(58.0, 38.0), (62.0, 38.0), (60.0, 43.0)],
         Marker("b", 50.0, 40.0): [(49.0, 39.0), (51.0, 39.0), (50.0, 41.5)],
     }
-    create = library.repository.create_automatic
+    create = library.repository.create_revision
+    count = {"counting": True, "detector": "test", "shapes": found}
     with refused("roi_outside_image"):
-        create(photograph.plate["id"], Ellipse(60, 40, 61, 38, 0), "test", found)
-    create(photograph.plate["id"], OUTLINE, "test", found)
+        create(photograph.plate["id"], Ellipse(60, 40, 61, 38, 0), **count)
+    create(photograph.plate["id"], OUTLINE, **count)
 
     again = Library(settings).open(photograph.plate["id"])
     assert again.automatic and again.counting and not again.can_undo
     assert again.markers == tuple(found)
     assert again.revision.shapes() == {m.id: edge for m, edge in found.items()}
-    # A count by hand on another outline has nothing to do with the detector.
-    again.set_outline(Ellipse(60, 40, 40, 38, 0))
+    # A count by hand has nothing to do with the detector.
+    again.stop_counting()
     again.start_counting()
     assert not again.automatic and again.markers == ()
 

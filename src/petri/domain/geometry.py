@@ -5,6 +5,7 @@ top-left edge, first pixel center at (0.5, 0.5), y down, angles clockwise.
 """
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -31,6 +32,15 @@ def contains(roi: Ellipse, x: float, y: float) -> bool:
     u = dx * math.cos(angle) + dy * math.sin(angle)
     v = -dx * math.sin(angle) + dy * math.cos(angle)
     return (u / roi.rx) ** 2 + (v / roi.ry) ** 2 <= 1 + INCLUSION_EPSILON
+
+
+def surrounds(edge: Sequence[tuple[float, float]], x: float, y: float) -> bool:
+    """Whether a point is inside a polygon."""
+    inside = False
+    for (x0, y0), (x1, y1) in zip(edge, [*edge[1:], *edge[:1]]):
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) / (y1 - y0) * (x1 - x0):
+            inside = not inside
+    return inside
 
 
 def half_extents(roi: Ellipse) -> tuple[float, float]:

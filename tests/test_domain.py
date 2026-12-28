@@ -4,8 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from petri.domain.corrections import Correction, CorrectionError, Marker, replay
-from petri.domain.geometry import Ellipse, contains, roi_problem
+from petri.domain.corrections import (
+    Correction,
+    CorrectionError,
+    Marker,
+    carry_over,
+    replay,
+)
+from petri.domain.geometry import Ellipse, contains, roi_problem, surrounds
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ROIS = json.loads((FIXTURES / "roi.json").read_text("utf-8"))
@@ -66,3 +72,62 @@ def test_replay(case):
 def test_replay_rejects(case):
     with pytest.raises(CorrectionError):
         run(case)
+
+
+# Bringing corrections along to another count
+
+DISH = Ellipse(500, 500, 400, 400, 0)
+
+
+def colony(name, x, y, half=10):
+    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    return {Marker(name, x, y): [(x + half * i, y + half * j) for i, j in corners]}
+
+
+def counted_again(before, corrected, found, roi=DISH):
+    """Where the markers of the second count are, checking that it can be saved."""
+    starting, corrections = carry_over(before, corrected, found, roi)
+    return sorted((m.x, m.y) for m in replay(starting, corrections, roi)), starting
+
+
+def test_a_point_in_a_polygon():
+    corner = [(0, 0), (10, 0), (10, 10), (5, 5), (0, 10)]
+    assert surrounds(corner, 5, 4) and not surrounds(corner, 5, 7)
+    assert not surrounds(corner, 11, 5) and not surrounds([], 0, 0)
+
+
+def test_what_nobody_corrected_follows_the_new_count():
+    before = colony("a", 300, 300) | colony("b", 500, 500)
+    found = colony("c", 302, 300) | colony("d", 600, 600)
+    assert counted_again(before, before, found)[0] == [(302, 300), (600, 600)]
+
+
+def test_a_removed_colony_stays_removed_even_if_it_was_not_found_in_between():
+    before = colony("a", 300, 300) | colony("b", 500, 500)
+    corrected = [Marker("b", 500, 500)]
+    places, between = counted_again(before, corrected, colony("c", 500, 500))
+    assert places == [(500, 500)]
+    found = colony("d", 303, 300, half=12) | colony("e", 500, 500)
+    places, after = counted_again(between, [Marker("c", 500, 500)], found)
+    # And is not remembered once more with each count.
+    assert places == [(500, 500)] and len(after) == 2
+
+
+def test_markers_placed_by_hand_stay_and_are_not_counted_twice():
+    before = colony("a", 300, 300) | colony("b", 500, 500)
+    corrected = [
+        Marker("a", 700, 500),  # moved, so nothing is where it was
+        Marker("b", 500, 500),
+        Marker("own", 400, 600),
+        Marker("beside", 504, 500),  # b is two colonies
+        Marker("outside", 890, 500),
+    ]
+    found = (
+        colony("c", 300, 300)
+        | colony("d", 500, 500)
+        | colony("e", 403, 600, half=2)  # the click missed it by a little
+        | colony("f", 700, 500)
+    )
+    roi = Ellipse(500, 500, 380, 380, 0)
+    places, _ = counted_again(before, corrected, found, roi)
+    assert places == [(400, 600), (500, 500), (504, 500), (700, 500)]

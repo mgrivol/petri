@@ -86,7 +86,7 @@ def test_outline_rotates_clockwise(photograph):
 def test_captions(settings, draft):
     assert caption(draft.revision) == [
         "Manual count | Draft - not a final count",
-        f"Revision {draft.revision.row['id']}, save 2",
+        f"Revision {draft.revision.row['id']}, save 1",
     ]
     finish(settings, draft)
     assert caption(draft.revision)[0] == "Manual count | Reviewed - final count 0"

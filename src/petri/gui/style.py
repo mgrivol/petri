@@ -7,10 +7,10 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication
 
 STYLE = """
-QMainWindow, #panel, #header, #toolbar { background: #ffffff; }
+QMainWindow, #panel, #header { background: #ffffff; }
 QWidget { color: #212529; font-size: 14px; }
 QToolTip { color: #212529; background: #ffffff; border: 1px solid #ced4da; }
-#header, #toolbar { border-bottom: 1px solid #dee2e6; }
+#header { border-bottom: 1px solid #dee2e6; }
 #panel { border-left: 1px solid #dee2e6; }
 
 #scrolling { border: none; background: #ffffff; }
@@ -22,7 +22,7 @@ QToolTip { color: #212529; background: #ffffff; border: 1px solid #ced4da; }
 #muted { color: #5c636a; font-size: 13px; }
 #name { font-weight: 600; padding: 0 10px; }
 #zoom { color: #5c636a; }
-#count { font-size: 54px; font-weight: 600; }
+#count { font-size: 40px; font-weight: 600; }
 
 QPushButton {
     padding: 9px 16px;
@@ -41,23 +41,17 @@ QPushButton#primary {
 QPushButton#primary:hover { background: #096558; }
 QPushButton#primary:focus { border-color: #053a33; }
 
-QPushButton#step {
-    padding: 6px 16px;
-    border: 2px solid #0b7a6b;
-    border-radius: 17px;
-    color: #0b7a6b;
-    font-weight: 600;
-}
-QPushButton#step:hover { background: #e6f4f1; }
-QPushButton#step:checked { color: #ffffff; background: #0b7a6b; }
-QPushButton#step:disabled { color: #868e96; border-color: #ced4da; }
-#link { background: #ced4da; }
+QPushButton:disabled { color: #adb5bd; border-color: #e9ecef; }
+QPushButton#primary:disabled { color: #ffffff; border-color: #a9cfc9; background: #a9cfc9; }
+QPushButton#small { padding: 7px 8px; font-size: 13px; }
+QPushButton#check { padding: 3px 6px; border: none; color: #5c636a; font-size: 13px; }
+QPushButton#check:disabled { color: #ced4da; }
 
 QPushButton#language { padding: 6px 10px; border: none; color: #5c636a; }
 QPushButton#language:checked { color: #0b7a6b; background: #e6f4f1; }
 
-QPushButton#spot { padding: 7px 8px; }
-QPushButton#spot:checked { border: 2px solid #0b7a6b; background: #e6f4f1; }
+QPushButton#tool { padding: 7px 4px; font-size: 13px; }
+QPushButton#tool:checked { border: 2px solid #0b7a6b; background: #e6f4f1; }
 
 QToolButton {
     padding: 6px 10px;
@@ -120,34 +114,28 @@ def apply_style(app: QApplication) -> None:
 
 @cache
 def check_icon(checked: bool) -> QIcon:
-    """For a step in the diagram: an empty ring, or a tick once it was checked."""
-    icon = QIcon()
-    for current, state in ((False, QIcon.State.Off), (True, QIcon.State.On)):
-        # The current step is white on green, and the others green on white.
-        ink, paper = QColor("#0b7a6b"), QColor("#ffffff")
-        if current:
-            ink, paper = paper, ink
-        pixmap = QPixmap(72, 72)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pixmap)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(ink, 6))
-        painter.setBrush(ink if checked else Qt.BrushStyle.NoBrush)
-        painter.drawEllipse(QRectF(5, 5, 62, 62))
-        if checked:
-            painter.setPen(
-                QPen(
-                    paper,
-                    9,
-                    Qt.PenStyle.SolidLine,
-                    Qt.PenCapStyle.RoundCap,
-                    Qt.PenJoinStyle.RoundJoin,
-                )
+    """An empty ring, or a tick once the researcher checked something."""
+    ink = QColor("#0b7a6b")
+    pixmap = QPixmap(72, 72)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(ink, 6))
+    painter.setBrush(ink if checked else Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QRectF(5, 5, 62, 62))
+    if checked:
+        painter.setPen(
+            QPen(
+                QColor("#ffffff"),
+                9,
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+                Qt.PenJoinStyle.RoundJoin,
             )
-            painter.drawPolyline([QPointF(21, 37), QPointF(32, 48), QPointF(52, 26)])
-        painter.end()
-        icon.addPixmap(pixmap, QIcon.Mode.Normal, state)
-    return icon
+        )
+        painter.drawPolyline([QPointF(21, 37), QPointF(32, 48), QPointF(52, 26)])
+    painter.end()
+    return QIcon(pixmap)
 
 
 def app_icon() -> QIcon:

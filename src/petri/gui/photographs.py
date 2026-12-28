@@ -2,20 +2,25 @@
 
 Every change is saved before it is visible, so what is on screen is what a restart
 brings back. A save takes a few milliseconds, and about 25 with a thousand markers.
+
+Every change can be undone, also after a restart. An automatic count follows the outline
+and what is known about the plate: when they change it is made again, which takes about
+a second, and the corrections are brought along.
 """
 
 import hashlib
+import json
 import os
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from PIL import Image
 
 from petri.config import Settings
 from petri.detection import pipeline as detector
-from petri.domain.corrections import Correction, Marker
+from petri.domain.corrections import Correction, Marker, carry_over
 from petri.domain.geometry import Ellipse, contains
 from petri.domain.tuning import Spot, SpotKind, Tuning
 from petri.errors import PetriError
@@ -37,7 +42,7 @@ from petri.storage.repository import (
 # in the former web interface stay in the database, but nothing lists them.
 PROJECT = "petri desktop"
 
-# The steps the researcher takes part in, in the order of the diagram.
+# What the researcher takes part in, and can tick as checked.
 OUTLINE, PLATE, COUNT = "outline", "plate", "count"
 
 type Entry = tuple[sqlite3.Row, Revision | None]
@@ -138,7 +143,9 @@ class Photograph:
         self._images = images
         self.plate, self.revision = repository.plate(plate_id)
         self.size: tuple[int, int] = (self.plate["width"], self.plate["height"])
-        self._undone: list[Correction] = []
+        # Either one correction, or a whole revision with the plate as it was.
+        self._undone: list[Correction | tuple[sqlite3.Row, Revision]] = []
+        self._detector: detector.Detector | None = None
         # Shown until there is something saved.
         self._proposed = first_guess(self.size)
 
@@ -156,7 +163,7 @@ class Photograph:
         if _version(before) != _version(self.revision):
             self._undone.clear()
 
-    # Steps that the researcher checked
+    # What the researcher checked
 
     def is_checked(self, step: str) -> bool:
         """What the researcher said, or else whether they changed anything there."""
@@ -165,7 +172,8 @@ class Photograph:
         if step == PLATE:
             said, changed = self.plate["tuning_checked"], self.plate["tuning"]
         elif self.counting:
-            said, changed = self.revision.row["checked"], self.revision.corrections
+            # Corrections brought along were not checked against this count.
+            said, changed = self.revision.row["checked"], self._corrected_here
         else:
             return False
         return bool(changed) if said is None else bool(said)
@@ -180,7 +188,9 @@ class Photograph:
             return
         if step == OUTLINE and self.revision is None:
             # An outline that was found right is worth keeping.
-            self.set_outline(self.outline)
+            self.revision = self._repository.create_revision(
+                self.plate["id"], self.outline
+            )
         column = "outline_checked" if step == OUTLINE else "tuning_checked"
         self.plate = self._repository.check_plate(self.plate["id"], column, checked)
 
@@ -200,27 +210,26 @@ class Photograph:
         """The outline found in the photograph, whatever it is now. Changes nothing."""
         return detector.find_dish(self.oriented().pixels)
 
-    def set_outline(self, outline: Ellipse) -> None:
-        """Save a different outline. This starts a new, empty count."""
+    def set_outline(self, outline: Ellipse) -> int:
+        """Save a different outline. Returns how many markers placed by hand are now
+        outside, and were removed.
+        """
         if self.revision and outline == self.revision.roi:
-            return
-        self._require_latest()
-        # Counting saves the proposed outline too, which nobody has checked.
-        adjusted = outline != self.outline
-        plate_id = self.plate["id"]
-        self.revision = self._repository.create_revision(plate_id, outline, adjusted)
-        self.plate, _ = self._repository.plate(plate_id)
-        self._undone.clear()
+            return 0
+        found = set(self.revision.starting) if self.revision else ()
+        own = [marker for marker in self.markers if marker not in found]
+        self._change(outline=outline)
+        return sum(not contains(outline, marker.x, marker.y) for marker in own)
 
-    # What the researcher knows about the plate. Only an automatic count uses it, so
-    # changing it leaves the markers alone.
+    # What the researcher knows about the plate. Only an automatic count uses it.
 
     @property
     def tuning(self) -> Tuning:
         return parsed_tuning(self.plate)
 
     def set_tuning(self, tuning: Tuning) -> None:
-        self.plate = self._repository.save_tuning(self.plate["id"], tuning)
+        if tuning != self.tuning:
+            self._change(tuning=tuning)
 
     def add_spot(self, kind: SpotKind, x: float, y: float) -> str | None:
         """Return the new spot's ID, or None for a point outside the outline."""
@@ -258,46 +267,91 @@ class Photograph:
     def markers(self) -> tuple[Marker, ...]:
         return self.revision.markers if self.revision else ()
 
-    def start_counting(self) -> None:
-        if self.revision is None:
-            self.set_outline(self.outline)
-        if not self.counting:
-            self._require_latest()
-            row = self._unfinished().row
-            self.revision = self._repository.start_manual(
-                row["id"], row["save_sequence"]
-            )
-
     @property
     def automatic(self) -> bool:
         return self.revision is not None and self.revision.automatic
 
-    @property
-    def corrected(self) -> bool:
-        """Whether counting again would lose something that a person did."""
-        by_hand = bool(self.markers) and not self.automatic
-        return by_hand or self.can_undo or self.can_redo
+    def start_counting(self) -> None:
+        """Count by hand, from zero."""
+        if not self.counting:
+            self._change(counting=True)
 
     def count_automatically(self) -> None:
-        """Find the colonies inside the outline. This starts a new count."""
+        """Find the colonies inside the outline. Markers placed by hand stay."""
+        self._change(counting=True, automatic=True)
+
+    def stop_counting(self) -> None:
+        """Return to a plate that was not counted, without any correction."""
+        if self.counting:
+            self._change(counting=False, automatic=False)
+
+    def _change(
+        self,
+        counting: bool | None = None,
+        automatic: bool | None = None,
+        outline: Ellipse | None = None,
+        tuning: Tuning | None = None,
+        added: Correction | None = None,
+    ) -> None:
+        """Save one change as a new revision, with the rest as it was. Undoing it
+        returns to the revision before.
+        """
         self._require_latest()
-        outline, tuning = self.outline, self.tuning
-        colonies = detector.find_colonies(self.oriented().pixels, outline, tuning)
-        self.revision = self._repository.create_automatic(
-            self.plate["id"],
+        counting = self.counting if counting is None else counting
+        automatic = self.automatic if automatic is None else automatic
+        plate_changes: dict[str, str | int | None] = {}
+        if outline not in (None, self.outline):
+            # A change counts as checked, unless the researcher said otherwise.
+            said = self.plate["outline_checked"]
+            plate_changes["outline_checked"] = 1 if said is None else said
+        if tuning is not None:
+            plate_changes["tuning"] = json.dumps(asdict(tuning))
+        outline, tuning = outline or self.outline, tuning or self.tuning
+        found = self._find_colonies(outline, tuning) if automatic else {}
+        checked = True if added else None
+        if counting and self.counting and not (automatic or self.automatic):
+            # A count by hand is still the same one.
+            checked = self.is_checked(COUNT) or self.revision.row["checked"]
+        corrections = []
+        if counting and self.revision:
+            found, corrections = carry_over(
+                self.revision.edges(), self.markers, found, outline
+            )
+        plate_id = self.plate["id"]
+        self.revision = self._repository.create_revision(
+            plate_id,
             outline,
-            detector.VERSION,
-            {Marker(new_id(), colony.x, colony.y): colony.edge for colony in colonies},
-            tuning,
+            counting=counting,
+            detector=detector.VERSION if automatic else None,
+            shapes=found,
+            corrections=[*corrections, added] if added else corrections,
+            checked=checked,
+            tuning=tuning,
+            plate_changes=plate_changes,
+            before=self.outline,
         )
+        self.plate, _ = self._repository.plate(plate_id)
         self._undone.clear()
+
+    def _find_colonies(self, outline: Ellipse, tuning: Tuning) -> dict:
+        if self._detector is None:
+            self._detector = detector.Detector(self.oriented().pixels)
+        colonies = self._detector.find_colonies(outline, tuning)
+        return {
+            Marker(new_id(), colony.x, colony.y): colony.edge for colony in colonies
+        }
 
     def add(self, x: float, y: float) -> str | None:
         """Return the new marker's ID, or None for a point outside the outline."""
         if not contains(self.outline, x, y):
             return None
         marker_id = new_id()
-        self._append(Correction(new_id(), "add", marker_id, None, (x, y)))
+        correction = Correction(new_id(), "add", marker_id, None, (x, y))
+        if self.counting:
+            self._append(correction)
+        else:
+            # The first marker starts the count. Undoing it leaves no count, not zero.
+            self._change(counting=True, added=correction)
         return marker_id
 
     def move(self, marker: Marker, x: float, y: float) -> bool:
@@ -313,20 +367,38 @@ class Photograph:
         )
 
     @property
+    def _corrected_here(self) -> bool:
+        revision = self.revision
+        return revision is not None and len(revision.corrections) > revision.carried
+
+    @property
     def can_undo(self) -> bool:
-        return self.revision is not None and bool(self.revision.corrections)
+        return self._corrected_here or bool(self.revision and self.revision.undo)
 
     @property
     def can_redo(self) -> bool:
         return bool(self._undone)
 
     def undo(self) -> None:
-        last = self.revision.corrections[-1]
-        self._save(len(self.revision.corrections) - 1, [])
-        self._undone.append(last)
+        plate, revision = self.plate, self.revision
+        if self._corrected_here:
+            self._save(len(revision.corrections) - 1, [])
+            self._undone.append(revision.corrections[-1])
+            return
+        self._require_latest()
+        row = revision.row
+        self._repository.undo_revision(row["id"], row["save_sequence"])
+        self.plate, self.revision = self._repository.plate(plate["id"])
+        self._undone.append((plate, revision))
 
     def redo(self) -> None:
-        self._save(len(self.revision.corrections), [self._undone[-1]])
+        undone = self._undone[-1]
+        if isinstance(undone, Correction):
+            self._save(len(self.revision.corrections), [undone])
+        else:
+            self._require_latest()
+            self._repository.redo_revision(*undone)
+            self.plate, self.revision = self._repository.plate(self.plate["id"])
         self._undone.pop()
 
     def _append(self, correction: Correction) -> None:

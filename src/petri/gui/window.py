@@ -29,6 +29,7 @@ from PySide6.QtGui import (
     QPainter,
     QPen,
     QPixmap,
+    QShortcut,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -54,11 +55,12 @@ from PySide6.QtWidgets import (
 )
 
 from petri.config import Settings
+from petri.domain.corrections import Marker
 from petri.domain.geometry import Ellipse
-from petri.domain.tuning import SpotKind, Tuning
+from petri.domain.tuning import Spot, Tuning
 from petri.errors import PetriError
 from petri.gui import outline as edits
-from petri.gui.canvas import SPOTS, Canvas
+from petri.gui.canvas import MARKER, SPOTS, Canvas
 from petri.gui.photographs import (
     COUNT,
     OUTLINE,
@@ -74,7 +76,7 @@ from petri.gui.text import LANGUAGES, Texts
 # What can go wrong with files and storage. Anything else is a bug.
 PROBLEMS = (PetriError, sqlite3.Error, OSError)
 THUMBNAIL = QSize(208, 156)
-PANEL_WIDTH = 290
+PANEL_WIDTH = 340
 
 # A slider has whole numbers: how many make 1, the lowest and the highest.
 SLIDERS = {
@@ -86,6 +88,10 @@ SLIDERS = {
 SIZE_RANGE = 1.5
 # The most common dish. Sizes in millimeters are only a guide.
 DISH_MM = 90
+# What a click on the photograph can place: a counted colony, or a spot that shows petri
+# the color of something. The keys 1, 2 and 3 choose one, in this order.
+COLONY = "marker"
+TOOLS = {COLONY: MARKER, **SPOTS}
 
 
 def open_memory(settings: Settings) -> QSettings:
@@ -101,15 +107,14 @@ class MainWindow(QMainWindow):
         self.text = text
         self.photograph: Photograph | None = None
         self._actions: list[QAction] = []
-        self.step = OUTLINE
         self._memory = open_memory(settings)
         self._translator = QTranslator(self)  # the buttons in Qt's own dialogs
         self._translate_dialogs()
 
         self.canvas = Canvas()
-        self.canvas.clicked.connect(self._add_marker)
-        self.canvas.marker_moved.connect(self._move_marker)
-        self.canvas.marker_removed.connect(self._remove_marker)
+        self.canvas.clicked.connect(self._add)
+        self.canvas.marker_moved.connect(self._move)
+        self.canvas.marker_removed.connect(self._remove)
         self.canvas.outline_changed.connect(self._change_outline)
         self.start = StartPage(text)
         self.start.open_file.connect(self.choose_file)
@@ -128,7 +133,7 @@ class MainWindow(QMainWindow):
         column.addWidget(self._pages, 1)
         self.setCentralWidget(content)
         self.setAcceptDrops(True)
-        self.setMinimumSize(780, 520)
+        self.setMinimumSize(860, 620)
         self._second_click = QTimer(self, singleShot=True)
         self._second_click.timeout.connect(lambda: self._ignore_mouse(False))
         self._restore_size()
@@ -138,68 +143,16 @@ class MainWindow(QMainWindow):
     # Building the window
 
     def _build_header(self) -> QWidget:
-        """Always visible: the steps the researcher takes part in, and the language."""
+        """One bar: what applies to the whole photograph, and the language."""
+        text, canvas = self.text, self.canvas
         bar = QFrame(objectName="header")
-        row = QHBoxLayout(bar)
-        row.setContentsMargins(10, 7, 10, 7)
-        row.setSpacing(0)
-
-        def step(number: int, key: str, run: Callable[[], object]) -> QPushButton:
-            node = _button("", run, "step")
-            node.setCheckable(True)
-            node.setIconSize(QSize(18, 18))
-            self.text.show(lambda text: node.setText(f" {number}   {text}"), key)
-            return node
-
-        self.outline_node = step(1, "step_outline", self._fit_outline)
-        self.plate_node = step(2, "step_plate", self._describe_plate)
-        self.count_node = step(3, "step_count", self._start_counting)
-        self.nodes = {
-            OUTLINE: self.outline_node,
-            PLATE: self.plate_node,
-            COUNT: self.count_node,
-        }
-        self.language_buttons = []
-        for portuguese, name in enumerate(LANGUAGES):
-            choose = partial(self._choose_language, bool(portuguese))
-            language = _button(name, choose, "language")
-            language.setCheckable(True)
-            language.setAutoExclusive(True)
-            language.setChecked(portuguese == self.text.portuguese)
-            self.language_buttons.append(language)
-
-        for number, node in enumerate(self.nodes.values()):
-            if number:
-                link = QFrame(objectName="link")
-                link.setFixedSize(20, 2)
-                row.addWidget(link)
-            row.addWidget(node)
-        row.addStretch(1)
-        for widget in self.language_buttons:
-            row.addWidget(widget)
-        for widget in (*self.nodes.values(), *self.language_buttons):
-            # The keyboard stays with the photograph, so that Space pans.
-            widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        return bar
-
-    def _build_work_page(self) -> QWidget:
-        page = QWidget()
-        column = QVBoxLayout(page)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(0)
-        column.addWidget(self._build_toolbar())
-        row = QHBoxLayout()
-        row.setSpacing(0)
-        row.addWidget(self.canvas, 1)
-        row.addWidget(self._build_panel())
-        column.addLayout(row, 1)
-        return page
-
-    def _build_toolbar(self) -> QWidget:
-        text = self.text
-        bar = QFrame(objectName="toolbar")
-        row = QHBoxLayout(bar)
-        row.setContentsMargins(10, 7, 10, 7)
+        whole = QHBoxLayout(bar)
+        whole.setContentsMargins(10, 7, 10, 7)
+        whole.setSpacing(6)
+        # Hidden on the first screen, where only the language applies.
+        self.tools = QWidget()
+        row = QHBoxLayout(self.tools)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
 
         def button(
@@ -228,7 +181,6 @@ class MainWindow(QMainWindow):
         self.undo = button("undo", self._undo, "Ctrl+Z")
         self.redo = button("redo", self._redo, "Ctrl+Y", "Ctrl+Shift+Z")
         row.addSpacing(14)
-        canvas = self.canvas
         button("zoom_out", lambda: canvas.zoom(1 / 1.4), "Ctrl+-", sign="−")
         self.zoom_level = QLabel(
             objectName="zoom", alignment=Qt.AlignmentFlag.AlignCenter
@@ -238,74 +190,143 @@ class MainWindow(QMainWindow):
         button("zoom_in", lambda: canvas.zoom(1.4), "Ctrl++", "Ctrl+=", sign="+")
         button("fit", canvas.fit, "Ctrl+0")
         canvas.zoom_changed.connect(self._show_zoom)
+        whole.addWidget(self.tools, 1)
+        # Takes the place of the tools while they are hidden.
+        self._no_tools = QWidget()
+        whole.addWidget(self._no_tools, 1)
+
+        self.language_buttons = []
+        for portuguese, name in enumerate(LANGUAGES):
+            choose = partial(self._choose_language, bool(portuguese))
+            language = _button(name, choose, "language")
+            language.setCheckable(True)
+            language.setAutoExclusive(True)
+            language.setChecked(portuguese == self.text.portuguese)
+            language.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self.language_buttons.append(language)
+            whole.addWidget(language)
         return bar
 
+    def _build_work_page(self) -> QWidget:
+        page = QWidget()
+        row = QHBoxLayout(page)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self.canvas, 1)
+        row.addWidget(self._build_panel())
+        return page
+
     def _build_panel(self) -> QWidget:
+        """Everything about the photograph in one place: the count, what a click does,
+        what the count depends on, and the files for the lab.
+        """
         text = self.text
         panel = QFrame(objectName="panel")
         panel.setFixedWidth(PANEL_WIDTH)
         column = QVBoxLayout(panel)
         column.setContentsMargins(20, 14, 20, 14)
+        column.setSpacing(8)
+        self.checks: dict[str, QPushButton] = {}
 
-        self.count_box = QWidget()
-        box = QVBoxLayout(self.count_box)
-        box.setContentsMargins(0, 0, 0, 6)
-        box.setSpacing(0)
-        box.addWidget(_label(text, "current_count", "heading"))
         self.count = QLabel(objectName="count")
-        box.addWidget(self.count)
-        box.addWidget(_label(text, "autosave", "muted", wrap=True))
-        column.addWidget(self.count_box)
-
-        self.outline_step = QWidget()
-        step = QVBoxLayout(self.outline_step)
-        step.setContentsMargins(0, 0, 0, 0)
-        step.addWidget(_label(text, "outline_title", "heading"))
-        step.addWidget(_scrolling(_label(text, "outline_help", wrap=True)))
-        self.refit_button = _text_button(text, "outline_refit", self._refit_outline)
-        step.addWidget(self.refit_button)
-        step.addWidget(_text_button(text, "outline_reset", self._reset_outline))
-        column.addWidget(self.outline_step, 1)
-
-        self.plate_step = self._build_plate_step()
-        column.addWidget(self.plate_step, 1)
-
-        self.start_step = QWidget()  # below both steps that come before counting
-        step = QVBoxLayout(self.start_step)
-        step.setContentsMargins(0, 0, 0, 0)
-        self.start_button = _button("", self._start_counting)
-        step.addWidget(self.start_button)
+        column.addWidget(self._heading(COUNT, self.count))
+        self.count_note = QLabel(objectName="muted", wordWrap=True)
         self.automatic_button = _text_button(
             text, "count_automatically", self._count_automatically, "primary"
         )
-        step.addWidget(self.automatic_button)
-        column.addWidget(self.start_step)
-
-        self.count_step = QWidget()
-        step = QVBoxLayout(self.count_step)
-        step.setContentsMargins(0, 0, 0, 0)
-        self.automatic_note = _label(text, "automatic_note", wrap=True)
-        step.addWidget(
-            _scrolling(self.automatic_note, _label(text, "count_help", wrap=True))
+        self.start_button = _text_button(text, "count", self._start_counting)
+        self.settings = _scrolling(
+            self.count_note,
+            self.automatic_button,
+            self.start_button,
+            self._build_click_tools(),
+            *self._build_dish(),
+            *self._build_plate(),
         )
-        self.mask_button = _text_button(text, "export_mask", self.export_mask)
-        text.show(self.mask_button.setToolTip, "mask_hint")
-        step.addWidget(self.mask_button)
-        self.export_button = _text_button(text, "export", self.export, "primary")
-        step.addWidget(self.export_button)
-        column.addWidget(self.count_step, 1)
+        column.addWidget(self.settings, 1)
 
-        # In the same place for every step.
-        self.checked_box = QCheckBox()
-        text.show(self.checked_box.setText, "checked")
-        text.show(self.checked_box.setToolTip, "checked_hint")
-        self.checked_box.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.checked_box.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.checked_box.clicked.connect(self._check_step)
-        column.addWidget(self.checked_box)
+        self.export_button = _text_button(text, "export", self.export, "primary")
+        column.addWidget(self.export_button)
+        row = QHBoxLayout()
+        self.mask_button = _text_button(text, "export_mask", self.export_mask, "small")
+        text.show(self.mask_button.setToolTip, "mask_hint")
+        row.addWidget(self.mask_button, 1)
+        self.clear_button = _text_button(text, "clear", self._stop_counting, "small")
+        text.show(self.clear_button.setToolTip, "clear_hint")
+        row.addWidget(self.clear_button, 1)
+        column.addLayout(row)
+        for button in panel.findChildren(QPushButton):
+            # The keyboard stays with the photograph, so that Space pans.
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         return panel
 
-    def _build_plate_step(self) -> QWidget:
+    def _heading(self, part: str, value: QWidget | None = None) -> QWidget:
+        """With a tick that the researcher controls."""
+        bar = QWidget()
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(_label(self.text, f"{part}_title", "heading"))
+        if value:
+            row.addSpacing(8)
+            row.addWidget(value)
+        row.addStretch(1)
+        check = _button("", partial(self._check, part), "check")
+        self.text.show(check.setText, "checked")
+        check.setIconSize(QSize(16, 16))
+        self.checks[part] = check
+        row.addWidget(check)
+        return bar
+
+    def _build_click_tools(self) -> QWidget:
+        """What a click on the photograph places."""
+        text = self.text
+        box = QWidget()
+        column = QVBoxLayout(box)
+        column.setContentsMargins(0, 4, 0, 4)
+        column.setSpacing(6)
+        column.addWidget(_label(text, "click_marks", "subheading"))
+        choices = QWidget()
+        row = QHBoxLayout(choices)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self.tool_buttons: dict[str, QPushButton] = {}
+        for number, (tool, color) in enumerate(TOOLS.items(), start=1):
+            button = _button("", self._choose_tool, "tool")
+            button.setCheckable(True)
+            button.setAutoExclusive(True)
+            button.setIcon(_dot(color))
+            # Not the button's own shortcut, which presses it a moment later.
+            QShortcut(QKeySequence(str(number)), button, button.click)
+            text.show(button.setText, f"tool_{tool}")
+            text.show(button.setToolTip, f"tool_{tool}_hint")
+            self.tool_buttons[tool] = button
+            row.addWidget(button, 1)
+        self.tool_buttons[COLONY].setChecked(True)
+        column.addWidget(choices)
+        self.tool_help = QLabel(objectName="muted", wordWrap=True)
+        column.addWidget(self.tool_help)
+        return box
+
+    def _build_dish(self) -> list[QWidget]:
+        text = self.text
+        buttons = QWidget()
+        row = QHBoxLayout(buttons)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.refit_button = _text_button(
+            text, "outline_refit", self._refit_outline, "small"
+        )
+        self.circle_button = _text_button(
+            text, "outline_reset", self._reset_outline, "small"
+        )
+        row.addWidget(self.refit_button, 1)
+        row.addWidget(self.circle_button, 1)
+        return [
+            self._heading(OUTLINE),
+            _label(text, "outline_help", "muted", wrap=True),
+            buttons,
+        ]
+
+    def _build_plate(self) -> list[QWidget]:
         text = self.text
         self.sliders: dict[str, Slider] = {}
         self._slider_values: dict[str, QLabel] = {}
@@ -316,8 +337,7 @@ class MainWindow(QMainWindow):
             column.setContentsMargins(0, 0, 0, 0)
             column.setSpacing(2)
             row = QHBoxLayout()
-            title = "subheading" if name == "usable" else ""
-            row.addWidget(_label(text, name, title), 1)
+            row.addWidget(_label(text, name), 1)
             self._slider_values[name] = QLabel()
             row.addWidget(self._slider_values[name])
             column.addLayout(row)
@@ -327,43 +347,24 @@ class MainWindow(QMainWindow):
             column.addWidget(control)
             return box
 
-        self.spot_buttons: dict[SpotKind, QPushButton] = {}
-        kinds = QWidget()
-        row = QHBoxLayout(kinds)
-        row.setContentsMargins(0, 0, 0, 0)
-        for kind, color in SPOTS.items():
-            button = _text_button(text, f"spot_{kind}", self._refresh, "spot")
-            button.setCheckable(True)
-            button.setAutoExclusive(True)
-            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            button.setIcon(_dot(color))
-            self.spot_buttons[kind] = button
-            row.addWidget(button, 1)
-        self.spot_buttons["agar"].setChecked(True)
-        self.spot_help = QLabel(objectName="muted", wordWrap=True)
-
-        self.plate_reset_button = _text_button(text, "plate_reset", self._reset_tuning)
-        self.plate_reset_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        page = QWidget()
-        step = QVBoxLayout(page)
-        step.setContentsMargins(0, 0, 0, 0)
-        step.addWidget(_label(text, "plate_title", "heading"))
-        step.addWidget(
-            _scrolling(
-                _label(text, "plate_help", "muted", wrap=True),
-                slider("usable"),
-                _label(text, "usable_help", "muted", wrap=True),
-                _label(text, "colors", "subheading"),
-                kinds,
-                self.spot_help,
-                _label(text, "sizes", "subheading"),
-                slider("smallest"),
-                slider("largest"),
-                _label(text, "sizes_help", "muted", wrap=True),
-                self.plate_reset_button,
-            )
+        self.sizes_box = QCheckBox()
+        text.show(self.sizes_box.setText, "sizes_at_pointer")
+        text.show(self.sizes_box.setToolTip, "sizes_at_pointer_hint")
+        self.sizes_box.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.sizes_box.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.sizes_box.toggled.connect(self._show_sizes_at_pointer)
+        self.plate_reset_button = _text_button(
+            text, "plate_reset", self._reset_tuning, "small"
         )
-        return page
+        return [
+            self._heading(PLATE),
+            _label(text, "plate_help", "muted", wrap=True),
+            slider("usable"),
+            slider("smallest"),
+            slider("largest"),
+            self.sizes_box,
+            self.plate_reset_button,
+        ]
 
     # Language
 
@@ -390,8 +391,7 @@ class MainWindow(QMainWindow):
         self.photograph = None
         self._memory.setValue("photograph", "")
         self.setWindowTitle("petri")
-        self._set_actions_enabled(False)
-        self._show_steps()
+        self._show_tools(False)
         try:
             self.start.show_plates(self.library)
         except PROBLEMS as error:
@@ -402,7 +402,9 @@ class MainWindow(QMainWindow):
         with self._changing_list():
             entry = self.library.repository.plate(plate_id)
             title = self.text("reset_title", name=entry[0]["label"])
-            if not has_work(entry) or self.confirm(title, self.text("reset_body")):
+            if not has_work(entry) or self.confirm(
+                title, self.text("reset_body"), "erase"
+            ):
                 self.library.reset(plate_id)
 
     def _remove_plate(self, plate_id: str) -> None:
@@ -462,14 +464,15 @@ class MainWindow(QMainWindow):
             self.warn(self.text("open_failed"), self.text.problem(error))
             return False
         self.photograph = photograph
-        self.step = COUNT if photograph.counting else OUTLINE
+        # What a click does must not depend on the photograph seen before.
+        self.tool_buttons[COLONY].setChecked(True)
         self._memory.setValue("photograph", photograph.plate["id"])
         self._memory.sync()
         label = photograph.plate["label"]
         self.name.setText(label)
         self.name.setToolTip(label)
         self.setWindowTitle(f"{label} - petri")
-        self._set_actions_enabled(True)
+        self._show_tools(True)
         self._pages.setCurrentIndex(1)
         self._refresh()
         if not dish_found:
@@ -491,54 +494,44 @@ class MainWindow(QMainWindow):
     def _refresh(self) -> None:
         """Show what is saved."""
         photograph = self.photograph
+        counting, automatic = photograph.counting, photograph.automatic
         tuning = photograph.tuning
-        describing = self.step == PLATE
-        shapes = photograph.revision.shapes().values() if photograph.automatic else ()
+        tool = self._tool
+        self.canvas.placing_spots = tool != COLONY
         self.canvas.show_work(
             photograph.outline,
-            tuning.spots if describing else photograph.markers,
-            self.step == OUTLINE,
-            shapes,
-            tuning if describing else None,
+            photograph.markers,
+            photograph.revision.shapes().values() if automatic else (),
+            tuning,
+            always_handles=not counting,
         )
         # A plate that was not counted has no result, which is not the same as zero.
-        self.count_box.setVisible(photograph.counting)
+        self.count.setVisible(counting)
         self.count.setText(str(len(photograph.markers)))
-        self.start_button.setText(
-            self.text("keep_counting" if photograph.counting else "count")
+        self.count_note.setText(
+            self.text(
+                "automatic_note"
+                if automatic
+                else "manual_note" if counting else "not_counted_note"
+            )
         )
+        self.automatic_button.setVisible(not automatic)
+        self.start_button.setVisible(not counting)
+        self.tool_help.setText(self.text(f"tool_{tool}_help"))
+        self._show_tuning(tuning)
+        self.export_button.setEnabled(counting)
+        self.mask_button.setEnabled(automatic)
+        self.clear_button.setEnabled(counting)
+        self.undo.setEnabled(photograph.can_undo)
+        self.redo.setEnabled(photograph.can_redo)
+        for part, check in self.checks.items():
+            checked = photograph.is_checked(part)
+            check.setIcon(check_icon(checked))
+            check.setEnabled(part != COUNT or counting)
+            state = self.text("is_checked" if checked else "is_not_checked")
+            check.setToolTip(f"{state}\n{self.text('checked_hint')}")
         # Keys such as Space must reach the photograph, not the last button pressed.
         self.canvas.setFocus()
-        counting = self.step == COUNT
-        self.outline_step.setVisible(self.step == OUTLINE)
-        self.plate_step.setVisible(describing)
-        self.start_step.setVisible(not counting)
-        self.count_step.setVisible(counting)
-        self.spot_help.setText(self.text(f"spot_{self._spot_kind}_help"))
-        self._show_tuning(tuning)
-        self.automatic_note.setVisible(photograph.automatic)
-        self.mask_button.setVisible(photograph.automatic)
-        self.undo.setEnabled(counting and photograph.can_undo)
-        self.redo.setEnabled(counting and photograph.can_redo)
-        self.checked_box.setChecked(photograph.is_checked(self.step))
-        self._show_steps()
-
-    def _show_steps(self) -> None:
-        """Mark the current step and those already checked, and offer the ones that can
-        be opened.
-        """
-        opened = self.photograph is not None
-        for step, node in self.nodes.items():
-            # Counting starts from the panel, by hand or automatically.
-            node.setEnabled(opened and (step != COUNT or self.photograph.counting))
-            node.setChecked(opened and step == self.step)
-            checked = opened and self.photograph.is_checked(step)
-            node.setIcon(check_icon(checked))
-            hint = self.text(f"step_{step}_hint")
-            if opened:
-                state = self.text("step_checked" if checked else "step_not_checked")
-                hint = f"{state}\n{hint}"
-            node.setToolTip(hint)
 
     @contextmanager
     def _saving(self) -> Iterator[None]:
@@ -548,8 +541,6 @@ class MainWindow(QMainWindow):
         except PROBLEMS as error:
             try:
                 self.photograph.reload()
-                if self.step == COUNT and not self.photograph.counting:
-                    self.step = OUTLINE
             except PROBLEMS:
                 pass  # The first problem is the one worth explaining.
             self._refresh()
@@ -558,28 +549,53 @@ class MainWindow(QMainWindow):
         else:
             self._refresh()
 
-    def _add_marker(self, x: float, y: float) -> None:
-        with self._saving():
-            if self.step == PLATE:
-                marker_id = self.photograph.add_spot(self._spot_kind, x, y)
-            else:
-                marker_id = self.photograph.add(x, y)
-            self.canvas.selected = marker_id
-            if marker_id is None:
+    @contextmanager
+    def _counting_again(self) -> Iterator[None]:
+        """A change that an automatic count follows, which can take a second."""
+        with self._saving(), _waiting():
+            if self.photograph.automatic:
+                self._show_counting()
+            yield
+
+    def _show_counting(self) -> None:
+        self.count.setText("…")
+        self.count.repaint()
+
+    @property
+    def _tool(self) -> str:
+        """What a click on the photograph places."""
+        return next(t for t, button in self.tool_buttons.items() if button.isChecked())
+
+    def _choose_tool(self) -> None:
+        self.canvas.selected = None
+        self._refresh()
+
+    def _add(self, x: float, y: float) -> None:
+        tool = self._tool
+        with self._saving() if tool == COLONY else self._counting_again():
+            photograph = self.photograph
+            added = (
+                photograph.add(x, y)
+                if tool == COLONY
+                else photograph.add_spot(tool, x, y)
+            )
+            self.canvas.selected = added
+            if added is None:
                 self.canvas.notify(self.text("outside"))
 
-    def _move_marker(self, marker, x: float, y: float) -> None:
-        with self._saving():
+    def _move(self, marker: Marker, x: float, y: float) -> None:
+        spot = isinstance(marker, Spot)
+        with self._counting_again() if spot else self._saving():
             photograph = self.photograph
-            move = photograph.move_spot if self.step == PLATE else photograph.move
-            if not move(marker, x, y):
+            if not (photograph.move_spot if spot else photograph.move)(marker, x, y):
                 self.canvas.notify(self.text("outside_returned"))
 
-    def _remove_marker(self, marker) -> None:
-        with self._saving():
-            if self.step == PLATE:
+    def _remove(self, marker: Marker) -> None:
+        if isinstance(marker, Spot):
+            with self._counting_again():
                 self.photograph.remove_spot(marker)
-            else:
+        else:
+            with self._saving():
                 self.photograph.remove(marker)
 
     def _undo(self) -> None:
@@ -590,39 +606,16 @@ class MainWindow(QMainWindow):
         with self._saving():
             self.photograph.redo()
 
-    def _fit_outline(self) -> None:
-        self._go_to(OUTLINE)
-
-    def _describe_plate(self) -> None:
-        self._go_to(PLATE)
-
-    def _go_to(self, step: str) -> None:
-        self.step = step
-        self._refresh()
-        self._ignore_second_click()
-
-    def _check_step(self, checked: bool) -> None:
+    def _check(self, part: str) -> None:
         with self._saving():
-            self.photograph.set_checked(self.step, checked)
+            self.photograph.set_checked(part, not self.photograph.is_checked(part))
         self._ignore_second_click()
 
     def _change_outline(self, outline: Ellipse) -> None:
-        """Save the outline, unless that would discard markers worth keeping."""
-        count = len(self.photograph.markers)
-        if count and outline != self.photograph.outline:
-            if not self._may_discard(count, "discard_body"):
-                self._refresh()
-                return
-        with self._saving():
-            self.photograph.set_outline(outline)
-
-    def _may_discard(self, count: int, reason: str) -> bool:
-        title = (
-            self.text.counted("discard_title", count)
-            if count
-            else self.text("discard_title_none")
-        )
-        return self.confirm(title, self.text(reason))
+        with self._counting_again():
+            left_out = self.photograph.set_outline(outline)
+            if left_out:
+                self.canvas.notify(self.text.counted("left_out", left_out))
 
     def _refit_outline(self) -> None:
         """Find the dish again, as when the photograph was first opened."""
@@ -643,11 +636,6 @@ class MainWindow(QMainWindow):
         photograph = self.photograph
         self._change_outline(edits.to_circle(photograph.outline, photograph.size))
 
-    @property
-    def _spot_kind(self) -> SpotKind:
-        """What a click on the photograph shows, while describing the plate."""
-        return next(k for k, button in self.spot_buttons.items() if button.isChecked())
-
     def _tuned(self, name: str, value: int) -> Tuning:
         """With one slider at another place. The smallest size pushes the largest one,
         and the other way round.
@@ -666,16 +654,20 @@ class MainWindow(QMainWindow):
         """Follow a slider that is being dragged. It is saved when released."""
         tuning = self._tuned(name, value)
         self._show_tuning(tuning)
-        self.canvas.preview(tuning)
+        self.canvas.preview(tuning, sizes=name != "usable")
 
     def _change_tuning(self, name: str, value: int) -> None:
-        with self._saving():
+        with self._counting_again():
             self.photograph.set_tuning(self._tuned(name, value))
 
     def _reset_tuning(self) -> None:
-        """The sliders only. Spots take work to place, and there is no undo here."""
-        with self._saving():
+        """The sliders only. Spots take work to place."""
+        with self._counting_again():
             self.photograph.set_tuning(Tuning(spots=self.photograph.tuning.spots))
+
+    def _show_sizes_at_pointer(self, shown: bool) -> None:
+        self.canvas.sizes_at_pointer = shown
+        self.canvas.update()
 
     def _show_tuning(self, tuning: Tuning) -> None:
         for name, slider in self.sliders.items():
@@ -691,18 +683,17 @@ class MainWindow(QMainWindow):
     def _start_counting(self) -> None:
         with self._saving():
             self.photograph.start_counting()
-            self.step = COUNT
         self._ignore_second_click()
 
     def _count_automatically(self) -> None:
-        # Trying other settings on a count that nobody corrected loses nothing.
-        if self.photograph.corrected:
-            count = len(self.photograph.markers)
-            if not self._may_discard(count, "discard_automatic_body"):
-                return
         with self._saving(), _waiting():
+            self._show_counting()
             self.photograph.count_automatically()
-            self.step = COUNT
+        self._ignore_second_click()
+
+    def _stop_counting(self) -> None:
+        with self._saving():
+            self.photograph.stop_counting()
         self._ignore_second_click()
 
     def export(self) -> None:
@@ -744,7 +735,7 @@ class MainWindow(QMainWindow):
         box.setInformativeText(body)
         box.exec()
 
-    def confirm(self, title: str, body: str, accept: str = "discard") -> bool:
+    def confirm(self, title: str, body: str, accept: str) -> bool:
         box = QMessageBox(QMessageBox.Icon.Warning, "petri", title, parent=self)
         box.setInformativeText(body)
         accepted = box.addButton(
@@ -774,9 +765,11 @@ class MainWindow(QMainWindow):
         percent = self.canvas.scale * self.canvas.devicePixelRatioF() * 100
         self.zoom_level.setText(f"{percent:.0f}%")
 
-    def _set_actions_enabled(self, enabled: bool) -> None:
+    def _show_tools(self, shown: bool) -> None:
+        self.tools.setVisible(shown)
+        self._no_tools.setHidden(shown)
         for action in self._actions:
-            action.setEnabled(enabled)
+            action.setEnabled(shown)  # with its keyboard shortcut
 
     def _folder(self) -> str:
         pictures = QStandardPaths.StandardLocation.PicturesLocation
@@ -1041,6 +1034,7 @@ def _scrolling(*widgets: QWidget) -> QScrollArea:
     content = QWidget(objectName="scrolling")
     column = QVBoxLayout(content)
     column.setContentsMargins(0, 0, 0, 0)
+    column.setSpacing(7)
     for widget in widgets:
         column.addWidget(widget)
     column.addStretch()
