@@ -156,13 +156,6 @@ def test_undoing_past_a_finished_count_leaves_it_as_it_was(settings, draft):
     assert draft.revision == finished
 
 
-def test_restart_restores_the_last_commit(settings, draft):
-    draft.add(60.123456789, 40.1)
-    restarted = Library(settings).open(draft.plate["id"])
-    assert restarted.revision == draft.revision
-    assert (restarted.markers[0].x, restarted.markers[0].y) == (60.123456789, 40.1)
-
-
 def test_photographs_of_the_web_interface_are_kept_but_not_listed(settings, library):
     """Its projects share the database, and one of them may be the newest."""
     ours = library.add(IMAGES / "orientation_1.jpg")

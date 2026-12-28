@@ -25,8 +25,8 @@ uv run --locked pre-commit install        # once per clone
 # and LANG=pt_BR.UTF-8 shows it in Portuguese until a language is chosen in the window.
 uv run petri
 
-# Tests. They need no screen.
-uv run --locked pytest
+# Tests. They need no screen. For a few of them, leave out -n 4, which starts 4 processes.
+uv run --locked pytest -n 4
 uv run --locked pytest tests/test_file.py::test_name
 
 # Format

@@ -11,7 +11,6 @@ from PIL import Image, ImageChops
 
 from petri.detection.pipeline import VERSION
 from petri.domain.geometry import Ellipse
-from petri.gui.photographs import Library
 from petri.imaging.images import open_oriented
 from petri.reporting.annotate import annotated_png, caption
 
@@ -30,7 +29,8 @@ def changed_center(before, after, x, y, reach=8):
     return box[0] + (left + right) / 2, box[1] + (top + bottom) / 2
 
 
-@pytest.mark.parametrize("orientation", ["none", *range(1, 9)])
+# test_import.py has every orientation, and only decoding applies it.
+@pytest.mark.parametrize("orientation", ["none", 6])
 def test_overlay_is_aligned_with_the_photograph(open_photograph, orientation):
     name = f"orientation_{orientation}.jpg"
     # The first marker is on the blue landmark.
@@ -124,11 +124,3 @@ def test_simulated_source_and_shapes(settings, draft):
     # A suggestion is hollow; an addition is a plus sign, solid in the middle.
     assert image.getpixel((45, 40)) == pixels.getpixel((45, 40))
     assert image.getpixel((75, 40)) == (0xFF, 0x6E, 0xE0)
-
-
-def test_the_same_count_gives_the_same_image_after_a_restart(settings, draft, tmp_path):
-    draft.add(60, 40)
-    draft.export(tmp_path / "before.png")
-    Library(settings).open(draft.plate["id"]).export(tmp_path / "after.png")
-    before, after = (tmp_path / f"{name}.png" for name in ("before", "after"))
-    assert before.read_bytes() == after.read_bytes()

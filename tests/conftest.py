@@ -1,3 +1,4 @@
+import io
 import os
 import sqlite3
 from pathlib import Path
@@ -60,9 +61,17 @@ def finish(settings, photograph, status="reviewed"):
     photograph.reload()
 
 
+@pytest.fixture(scope="session")
+def plate_png():
+    """Drawn once, as that takes a while."""
+    png = io.BytesIO()
+    draw_plate().save(png, "PNG")
+    return png.getvalue()
+
+
 @pytest.fixture
-def plate_file(tmp_path):
+def plate_file(tmp_path, plate_png):
     """A drawn plate with six colonies, of which two touch."""
     path = tmp_path / "plate.png"
-    draw_plate().save(path)
+    path.write_bytes(plate_png)
     return path

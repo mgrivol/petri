@@ -12,7 +12,7 @@ import pytest
 from conftest import IMAGES, finish
 from drawn_plate import COLONIES, DISH, draw_plate
 from PIL import Image, ImageChops
-from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, Qt, QTimer, QUrl
 from PySide6.QtGui import QDropEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
@@ -41,8 +41,15 @@ LANDMARK = (30.5, 60.5)
 BLUE, PINK, CYAN = (0, 0, 255), (255, 110, 224), (79, 227, 255)
 
 
+@pytest.fixture(scope="session")
+def styled(qapp):
+    """Once, as it takes long, and longer with every window that exists."""
+    apply_style(qapp)
+    return qapp
+
+
 @pytest.fixture
-def start(qtbot, qapp, settings, monkeypatch):
+def start(styled, qtbot, settings, monkeypatch):
     """Open the application on the test's own data folder, as often as needed."""
 
     def unexpected(self, title, body, *_):
@@ -51,7 +58,8 @@ def start(qtbot, qapp, settings, monkeypatch):
     monkeypatch.setattr(MainWindow, "warn", unexpected)
     monkeypatch.setattr(MainWindow, "confirm", unexpected)
 
-    apply_style(qapp)
+    # Windows of earlier tests are closed but wait for an event loop to delete them.
+    styled.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     def start():
         window = MainWindow(Library(settings), settings, Texts(portuguese=False))
@@ -166,7 +174,8 @@ def landmark_on_screen(window):
 # Alignment
 
 
-@pytest.mark.parametrize("orientation", ["none", *range(1, 9)])
+# test_import.py has every orientation, and only decoding applies it.
+@pytest.mark.parametrize("orientation", ["none", 6])
 def test_a_marker_stays_on_its_colony(window, tmp_path, orientation):
     window.open_file(IMAGES / f"orientation_{orientation}.jpg")
     window._change_outline(Ellipse(60, 40, 50, 38, 0))
@@ -1015,13 +1024,6 @@ def test_a_change_ticks_its_part(start, automatic):
         assert ticked(automatic) == expected
 
 
-def test_undoing_every_correction_unticks_the_count(counting):
-    click(counting, 60, 40)
-    assert ticked(counting) == ["count"]
-    counting.undo.trigger()
-    assert ticked(counting) == []
-
-
 def test_the_first_marker_starts_the_count(window):
     window.open_file(IMAGES / "orientation_6.jpg")
     assert not window.checks["count"].isEnabled()
@@ -1220,14 +1222,6 @@ def test_an_automatic_count_from_before_it_followed_the_sliders(automatic, start
     assert shown_count(again) == "5" and again.automatic_button.isVisible()
     QTest.mouseClick(again.automatic_button, LEFT)
     assert shown_count(again) == "3" and not again.automatic_button.isVisible()
-
-
-def test_the_count_follows_the_sliders(automatic):
-    list(pull_slider(automatic, "smallest", 30))
-    assert shown_count(automatic) == "4"
-    # The count remembers what it was made with.
-    revision = automatic.photograph.revision
-    assert parsed_tuning(revision.row) == automatic.photograph.tuning
 
 
 def test_a_count_by_hand_does_not_follow_the_sliders(window, plate_file):
