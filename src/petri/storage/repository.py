@@ -245,6 +245,10 @@ class Repository:
         del columns["seq"]  # It becomes the latest again.
         with self._db.write() as db:
             changes = {column: plate[column] for column in revision.undo["plate"]}
+            # Something may have been ticked since, which another undo must give back.
+            now = _one(db, "plates", plate["id"])
+            earlier = {column: now[column] for column in changes}
+            columns["undo"] = json.dumps(revision.undo | {"plate": earlier})
             _change_plate(db, plate["id"], changes)
             _insert(db, **columns)
             _add_corrections(db, columns["id"], revision.corrections)

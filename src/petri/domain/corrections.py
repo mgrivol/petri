@@ -130,7 +130,8 @@ def carry_over(
         if colony not in marked and not earlier:
             continue
         # Several markers on a colony that was left alone are the researcher's choice.
-        if not any(same(marker, colony) for marker in left_alone):
+        # If it is found in two parts now, that is only the part with its marker.
+        if not any(on(marker, colony) for marker in left_alone):
             rejected.append(colony)
             found_again.update(earlier)
     kept = {m: starting[m] for m in removed if m not in found_again}

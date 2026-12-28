@@ -137,6 +137,15 @@ def test_every_kind_of_change_can_be_undone_after_a_restart(settings, photograph
     assert state(Library(settings).open(photograph.plate["id"])) == states[-1]
 
 
+def test_a_tick_made_between_undo_and_redo_is_kept(photograph):
+    photograph.set_outline(OUTLINE)
+    photograph.undo()
+    photograph.set_checked("outline", True)
+    photograph.redo()
+    photograph.undo()
+    assert photograph.is_checked("outline")
+
+
 def test_undoing_past_a_finished_count_leaves_it_as_it_was(settings, draft):
     draft.add(60, 40)
     finish(settings, draft)

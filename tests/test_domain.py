@@ -131,3 +131,11 @@ def test_markers_placed_by_hand_stay_and_are_not_counted_twice():
     roi = Ellipse(500, 500, 380, 380, 0)
     places, _ = counted_again(before, corrected, found, roi)
     assert places == [(400, 600), (500, 500), (504, 500), (700, 500)]
+
+
+def test_a_clump_marked_as_two_colonies_stays_two_when_it_is_found_in_two_parts():
+    before = colony("clump", 500, 500, half=20)
+    corrected = [*before, Marker("own", 512, 500)]
+    assert len(counted_again(before, corrected, colony("c", 501, 500, half=20))[0]) == 2
+    parts = colony("left", 492, 500) | colony("right", 512, 500)
+    assert counted_again(before, corrected, parts)[0] == [(492, 500), (512, 500)]

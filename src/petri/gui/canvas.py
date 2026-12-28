@@ -28,7 +28,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from petri.domain.corrections import Marker, Point
 from petri.domain.geometry import Ellipse, contains
-from petri.domain.tuning import Tuning
+from petri.domain.tuning import Spot, Tuning
 from petri.gui import outline as edits
 
 BACKGROUND = QColor("#2b2d30")
@@ -50,8 +50,8 @@ HANDLE_REACH = 14
 HANDLE_SIZE = 11
 LINE_REACH = 6
 ROTATE_DISTANCE = 30
-# While counting, the handles are shown only when the pointer is this close to the
-# outline, so that they do not hide colonies. This includes the one that rotates.
+# While counting, the handles are shown only when the pointer is this close to one of
+# them or to the outline, so that they do not hide colonies.
 HANDLES_FROM = 48
 SMALLEST_RADIUS = 20
 # Room around the fitted photograph, for the handles of an outline at its edge.
@@ -85,7 +85,8 @@ class Gesture:
     # What is being dragged. With neither, the photograph is panned.
     marker: Marker | None = None
     outline_part: edits.Side | str | None = None
-    # A click without a drag adds a marker or a spot, also on the outline's handles.
+    # A click without a drag adds a marker or a spot, also on the outline's handles. A
+    # colony is counted even if there is a spot on it.
     adds_marker: bool = False
     moved: bool = False
 
@@ -324,8 +325,12 @@ class Canvas(QWidget):
     def _handles_shown(self) -> bool:
         if self._gesture:
             return self._always_handles or self._reshaped is not None
-        near = self._pointer and self._from_outline(self._pointer) <= HANDLES_FROM
-        return self._always_handles or bool(near)
+        if self._always_handles or not self._pointer:
+            return self._always_handles
+        # The handles at the corners are further from the outline than the others.
+        places = self._handles(self._outline).values()
+        away = min(QLineF(self._pointer, place).length() for place in places)
+        return min(away, self._from_outline(self._pointer)) <= HANDLES_FROM
 
     def _from_outline(self, point: QPointF) -> float:
         """About how far a point of the window is from the line of the outline."""
@@ -498,7 +503,9 @@ class Canvas(QWidget):
         if button == Qt.MouseButton.LeftButton and editable:
             gesture.marker = self.marker_at(point)
             self.selected = gesture.marker.id if gesture.marker else None
-            if gesture.marker is None:
+            if isinstance(gesture.marker, Spot):
+                gesture.adds_marker = not self.placing_spots
+            elif gesture.marker is None:
                 gesture.outline_part = self.outline_part_at(point)
                 inside = contains(self._outline, *gesture.grabbed)
                 gesture.adds_marker = inside or gesture.outline_part is None

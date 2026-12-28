@@ -343,6 +343,7 @@ class MainWindow(QMainWindow):
             column.addLayout(row)
             self.sliders[name] = control = Slider(*SLIDERS[name][1:])
             control.sliderMoved.connect(partial(self._preview_tuning, name))
+            control.sliderReleased.connect(self._end_preview)
             control.valueChanged.connect(partial(self._change_tuning, name))
             column.addWidget(control)
             return box
@@ -515,7 +516,7 @@ class MainWindow(QMainWindow):
                 else "manual_note" if counting else "not_counted_note"
             )
         )
-        self.automatic_button.setVisible(not automatic)
+        self.automatic_button.setVisible(not automatic or photograph.outdated)
         self.start_button.setVisible(not counting)
         self.tool_help.setText(self.text(f"tool_{tool}_help"))
         self._show_tuning(tuning)
@@ -611,9 +612,9 @@ class MainWindow(QMainWindow):
             self.photograph.set_checked(part, not self.photograph.is_checked(part))
         self._ignore_second_click()
 
-    def _change_outline(self, outline: Ellipse) -> None:
+    def _change_outline(self, outline: Ellipse, by_hand: bool = True) -> None:
         with self._counting_again():
-            left_out = self.photograph.set_outline(outline)
+            left_out = self.photograph.set_outline(outline, by_hand)
             if left_out:
                 self.canvas.notify(self.text.counted("left_out", left_out))
 
@@ -630,7 +631,7 @@ class MainWindow(QMainWindow):
             self._refresh()
             self.canvas.notify(self.text("dish_not_found"))
             return
-        self._change_outline(outline)
+        self._change_outline(outline, by_hand=False)
 
     def _reset_outline(self) -> None:
         photograph = self.photograph
@@ -655,6 +656,10 @@ class MainWindow(QMainWindow):
         tuning = self._tuned(name, value)
         self._show_tuning(tuning)
         self.canvas.preview(tuning, sizes=name != "usable")
+
+    def _end_preview(self) -> None:
+        """Before the new value is reported, or without one if it did not change."""
+        self.canvas.preview(self.photograph.tuning, sizes=False)
 
     def _change_tuning(self, name: str, value: int) -> None:
         with self._counting_again():

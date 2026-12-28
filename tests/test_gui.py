@@ -1,5 +1,6 @@
 """The desktop interface, driven with the mouse and keyboard like a person would."""
 
+import json
 import math
 import random
 import re
@@ -808,8 +809,10 @@ def test_the_outline_can_be_fitted_automatically_again(window, plate_file):
     found = window.photograph.outline
     window._change_outline(edits.move(found, 40, -30, window.photograph.size))
     assert window.photograph.outline != found
+    assert ticked(window) == ["outline"]
     QTest.mouseClick(window.refit_button, LEFT)
-    assert window.photograph.outline == found
+    # petri found this one, so nobody has checked it.
+    assert window.photograph.outline == found and ticked(window) == []
 
     # The markers stay.
     click(window, 400, 400)
@@ -859,6 +862,9 @@ def test_the_outline_does_not_get_in_the_way_of_counting(counting):
 
     edge = outline.cx + outline.rx
     assert not handles_at(60, 40) and handles_at(edge - 2, 40)
+    # Those at the corners too, which are further from the outline.
+    corner = canvas._handles(outline)[1, 1]
+    assert handles_at(*canvas.to_photograph(corner))
     # A click without a drag marks a colony, even on a handle or the line.
     for x, y in ((edge - 0.5, 40), (60, outline.cy + outline.ry - 0.5)):
         click(counting, x, y)
@@ -1061,6 +1067,20 @@ def test_spots_are_placed_moved_and_removed(start, automatic):
     assert sorted(marked(again)) == before
 
 
+def test_a_colony_with_a_spot_on_it_can_be_counted(window, plate_file):
+    window.open_file(plate_file)
+    x, y, _ = COLONIES[0]
+    use_tool(window, "colony")
+    click(window, x, y)
+    use_tool(window, "marker")
+    click(window, x, y)
+    assert shown_count(window) == "1"
+    window.undo.trigger()
+    drag(window, at(window, x, y), at(window, 400, 400))
+    spots = window.photograph.tuning.places("colony")
+    assert spots == [pytest.approx((400, 400), abs=1)] and marked(window) == []
+
+
 def test_another_photograph_starts_with_the_tool_for_colonies(automatic):
     use_tool(automatic, "agar")
     automatic.open_file(IMAGES / "orientation_6.jpg")
@@ -1122,6 +1142,31 @@ def test_the_sizes_always_leave_room_for_colonies(automatic):
         assert tuning.smallest >= 0.003 and tuning.largest <= 0.17
 
 
+def test_a_slider_that_returns_to_its_value_ends_the_preview(automatic):
+    slider = automatic.sliders["smallest"]
+    before = marked(automatic)
+    slider.setSliderDown(True)
+    for value in (slider.value() + 10, slider.value()):
+        slider.setSliderPosition(value)
+        assert automatic.canvas._changing_sizes
+    slider.setSliderDown(False)
+    assert not automatic.canvas._changing_sizes and marked(automatic) == before
+
+
+def test_an_automatic_count_from_before_it_followed_the_sliders(automatic, start):
+    assert not automatic.automatic_button.isVisible()
+    x, y, _ = COLONIES[2]
+    click(automatic, x, y, RIGHT)
+    plate = automatic.photograph.plate["id"]
+    with automatic.library.repository._db.write() as db:
+        tuning = json.dumps({"smallest": 0.03, "spots": []})
+        db.execute("UPDATE plates SET tuning = ? WHERE id = ?", (tuning, plate))
+    again = start()
+    assert shown_count(again) == "5" and again.automatic_button.isVisible()
+    QTest.mouseClick(again.automatic_button, LEFT)
+    assert shown_count(again) == "3" and not again.automatic_button.isVisible()
+
+
 def test_the_count_follows_the_sliders(automatic):
     list(pull_slider(automatic, "smallest", 30))
     assert shown_count(automatic) == "4"
@@ -1176,7 +1221,7 @@ def test_changing_the_language_keeps_the_work_on_screen(qtbot, counting):
 
 def test_the_panel_has_room_for_both_languages(counting):
     counting.resize(counting.minimumSize())
-    for button in counting.language_buttons:
+    for button in reversed(counting.language_buttons):  # ends in English
         QTest.mouseClick(button, LEFT)
         QTest.qWait(0)
         area = counting.settings

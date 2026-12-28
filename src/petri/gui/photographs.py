@@ -210,15 +210,17 @@ class Photograph:
         """The outline found in the photograph, whatever it is now. Changes nothing."""
         return detector.find_dish(self.oriented().pixels)
 
-    def set_outline(self, outline: Ellipse) -> int:
+    def set_outline(self, outline: Ellipse, by_hand: bool = True) -> int:
         """Save a different outline. Returns how many markers placed by hand are now
         outside, and were removed.
+
+        One that petri found has not been checked, whatever was there before.
         """
         if self.revision and outline == self.revision.roi:
             return 0
         found = set(self.revision.starting) if self.revision else ()
         own = [marker for marker in self.markers if marker not in found]
-        self._change(outline=outline)
+        self._change(outline=outline, outline_by_hand=by_hand)
         return sum(not contains(outline, marker.x, marker.y) for marker in own)
 
     # What the researcher knows about the plate. Only an automatic count uses it.
@@ -271,6 +273,13 @@ class Photograph:
     def automatic(self) -> bool:
         return self.revision is not None and self.revision.automatic
 
+    @property
+    def outdated(self) -> bool:
+        """Whether an automatic count was made with other settings than those shown.
+        Only one from before counts followed the settings can be.
+        """
+        return self.automatic and parsed_tuning(self.revision.row) != self.tuning
+
     def start_counting(self) -> None:
         """Count by hand, from zero."""
         if not self.counting:
@@ -290,6 +299,7 @@ class Photograph:
         counting: bool | None = None,
         automatic: bool | None = None,
         outline: Ellipse | None = None,
+        outline_by_hand: bool = True,
         tuning: Tuning | None = None,
         added: Correction | None = None,
     ) -> None:
@@ -303,7 +313,8 @@ class Photograph:
         if outline not in (None, self.outline):
             # A change counts as checked, unless the researcher said otherwise.
             said = self.plate["outline_checked"]
-            plate_changes["outline_checked"] = 1 if said is None else said
+            ticked = 1 if said is None else said
+            plate_changes["outline_checked"] = ticked if outline_by_hand else None
         if tuning is not None:
             plate_changes["tuning"] = json.dumps(asdict(tuning))
         outline, tuning = outline or self.outline, tuning or self.tuning
