@@ -45,9 +45,11 @@ PROJECT = "petri desktop"
 
 type Entry = tuple[sqlite3.Row, Revision | None]
 
-# The segmentations that can be saved as masks, in the order of the pipeline.
+# What can be saved for the lab: the annotated image, and the segmentations as masks,
+# in the order of the pipeline.
 Mask = Literal["dish", "agar", "colonies"]
 MASKS: tuple[Mask, ...] = get_args(Mask)
+Output = Literal["image"] | Mask
 
 
 class Library:
@@ -424,12 +426,14 @@ class Photograph:
 
     # Files for the lab
 
-    def export(self, target: Path) -> None:
-        _write(target, annotated_png(self.oriented(), self.revision))
-
-    def export_masks(self, targets: Mapping[Mask, Path]) -> None:
-        for mask, target in targets.items():
-            _write(target, self._mask_png(mask))
+    def export(self, targets: Mapping[Output, Path]) -> None:
+        for output, target in targets.items():
+            png = (
+                annotated_png(self.oriented(), self.revision)
+                if output == "image"
+                else self._mask_png(output)
+            )
+            _write(target, png)
 
     def _mask_png(self, mask: Mask) -> bytes:
         if mask == "colonies":

@@ -204,8 +204,8 @@ def test_a_marker_stays_on_its_colony(window, tmp_path, orientation):
     window.resize(900, 600)
     check()
 
-    window.export_to(tmp_path / "result.png")
-    exported = Image.open(tmp_path / "result.png")
+    window.export_to(tmp_path, ["image"])
+    exported = Image.open(next(tmp_path.glob("* count.png")))
     assert exported.width == 120
     drawn = center_of(exported.crop((0, 0, 120, 80)), PINK)
     assert drawn == pytest.approx(LANDMARK, abs=1)
@@ -674,25 +674,17 @@ def test_the_buttons_open_and_save_files(window, tmp_path, monkeypatch):
     window._ignore_mouse(False)
 
     window._remember_folder(str(tmp_path / "any"))
-    suggested = []
-
-    def accept():
-        dialog = QApplication.activeModalWidget()
-        suggested.extend(Path(name) for name in dialog.selectedFiles())
-        dialog.accept()
-
-    QTimer.singleShot(100, accept)
-    QTest.mouseClick(window.export_button, LEFT)
-    assert suggested == [tmp_path / "orientation_6 count.png"]
-    with Image.open(suggested[0]) as exported:
+    use_save_popup(window, lambda popup: popup.save_button.click())
+    with Image.open(tmp_path / "orientation_6 count.png") as exported:
         assert exported.width == 120
 
 
 def test_a_failed_export_keeps_the_earlier_image(counting, tmp_path, monkeypatch):
     warnings = []
     monkeypatch.setattr(MainWindow, "warn", lambda self, *text: warnings.append(text))
-    target = tmp_path / "result.png"
-    counting.export_to(target)
+    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
+    target = tmp_path / "orientation_6 count.png"
+    counting.export_to(tmp_path, ["image"])
     earlier = target.read_bytes()
 
     def disk_full(path, content, write=Path.write_bytes):
@@ -700,10 +692,10 @@ def test_a_failed_export_keeps_the_earlier_image(counting, tmp_path, monkeypatch
         raise OSError("No space left on device")
 
     monkeypatch.setattr(Path, "write_bytes", disk_full)
-    counting.export_to(target)
+    counting.export_to(tmp_path, ["image"])
     assert len(warnings) == 1
     assert target.read_bytes() == earlier
-    assert [path.name for path in tmp_path.glob("*.p*")] == ["result.png"]
+    assert [path.name for path in tmp_path.glob("*.p*")] == [target.name]
 
 
 def test_a_click_on_a_notice_only_dismisses_it(qtbot, counting):
@@ -807,8 +799,8 @@ def test_the_edge_of_a_colony_is_drawn_around_it(window, tmp_path):
         expected = window.canvas.to_window(300, 330).toTuple()
         assert on_screen(window, CYAN) == pytest.approx(expected, abs=4 * zoom)
 
-    window.export_to(tmp_path / "result.png")
-    with Image.open(tmp_path / "result.png") as exported:
+    window.export_to(tmp_path, ["image"])
+    with Image.open(tmp_path / "one count.png") as exported:
         drawn = center_of(exported.crop((0, 0, 820, 780)), CYAN)
     assert drawn == pytest.approx((300, 330), abs=2)
 
@@ -859,8 +851,8 @@ def test_an_automatic_count_adds_to_one_made_by_hand(window, plate_file):
     assert marked(window) == before
 
 
-def use_mask_popup(window, act):
-    """Open the popup that saves masks, and do something in it."""
+def use_save_popup(window, act):
+    """Open the popup that saves files, and do something in it."""
 
     def run():
         popup = QApplication.activeModalWidget()
@@ -871,23 +863,27 @@ def use_mask_popup(window, act):
                 popup.reject()  # rather than wait for ever after a failure
 
     QTimer.singleShot(100, run)
-    QTest.mouseClick(window.mask_button, LEFT)
+    QTest.mouseClick(window.export_button, LEFT)
 
 
-def test_only_the_colonies_are_saved_unless_more_is_chosen(automatic, tmp_path):
-    folder = tmp_path / "masks"
+def test_only_the_image_is_saved_unless_masks_are_chosen(automatic, tmp_path):
+    folder = tmp_path / "saved"
     folder.mkdir()
     automatic._remember_folder(str(folder / "any"))
-    click(automatic, *COLONIES[0][:2], RIGHT)
 
     def save(popup):
         assert popup.folder == folder
-        assert popup.masks == ["colonies"]
+        assert popup.outputs == ["image"]
         QTest.mouseClick(popup.save_button, LEFT)
 
-    use_mask_popup(automatic, save)
-    assert [path.name for path in folder.iterdir()] == ["plate mask colonies.png"]
-    with Image.open(folder / "plate mask colonies.png") as mask:
+    use_save_popup(automatic, save)
+    assert [path.name for path in folder.iterdir()] == ["plate count.png"]
+
+
+def test_the_colony_mask_has_the_colonies_that_were_kept(automatic, tmp_path):
+    click(automatic, *COLONIES[0][:2], RIGHT)
+    automatic.export_to(tmp_path, ["colonies"])
+    with Image.open(tmp_path / "plate mask colonies.png") as mask:
         assert mask.size == automatic.photograph.size
         assert {value for _, value in mask.getcolors()} == {0, 255}
         values = [mask.getpixel((x, y)) for x, y, _ in COLONIES]
@@ -895,24 +891,25 @@ def test_only_the_colonies_are_saved_unless_more_is_chosen(automatic, tmp_path):
         assert mask.getpixel((400, 400)) == 0
 
 
-def test_the_chosen_masks_are_saved_in_the_chosen_folder(
+def test_the_chosen_files_are_saved_in_the_chosen_folder(
     automatic, tmp_path, monkeypatch
 ):
-    folder = tmp_path / "masks"
+    folder = tmp_path / "saved"
     folder.mkdir()
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(folder))
 
     def save(popup):
         QTest.mouseClick(popup.browse_button, LEFT)
-        for box in popup.boxes.values():
-            box.setChecked(False)
+        popup.boxes["image"].click()
         assert not popup.save_button.isEnabled()
         popup.boxes["dish"].click()
         popup.boxes["agar"].click()
+        popup.boxes["image"].click()
         QTest.mouseClick(popup.save_button, LEFT)
 
-    use_mask_popup(automatic, save)
+    use_save_popup(automatic, save)
     assert sorted(path.name for path in folder.iterdir()) == [
+        "plate count.png",
         "plate mask agar.png",
         "plate mask dish.png",
     ]
@@ -927,18 +924,18 @@ def test_the_chosen_masks_are_saved_in_the_chosen_folder(
 
     # The folder is offered again, with the usual choice.
     def cancel(popup):
-        assert popup.folder == folder and popup.masks == ["colonies"]
+        assert popup.folder == folder and popup.outputs == ["image"]
         QTest.mouseClick(popup.cancel_button, LEFT)
 
-    use_mask_popup(automatic, cancel)
-    assert len(list(folder.iterdir())) == 2
+    use_save_popup(automatic, cancel)
+    assert len(list(folder.iterdir())) == 3
 
 
-def test_earlier_masks_are_replaced_only_if_confirmed(automatic, tmp_path, monkeypatch):
-    folder = tmp_path / "masks"
+def test_earlier_files_are_replaced_only_if_confirmed(automatic, tmp_path, monkeypatch):
+    folder = tmp_path / "saved"
     folder.mkdir()
     automatic._remember_folder(str(folder / "any"))
-    earlier = folder / "plate mask colonies.png"
+    earlier = folder / "plate count.png"
     earlier.write_bytes(b"earlier")
     monkeypatch.setattr(MainWindow, "confirm", lambda *_: False)
     shown = []
@@ -952,17 +949,23 @@ def test_earlier_masks_are_replaced_only_if_confirmed(automatic, tmp_path, monke
         else:
             popup.reject()
 
-    use_mask_popup(automatic, save_then_give_up)
+    use_save_popup(automatic, save_then_give_up)
     assert len(shown) == 2 and earlier.read_bytes() == b"earlier"
 
     monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
-    use_mask_popup(automatic, lambda popup: popup.save_button.click())
+    use_save_popup(automatic, lambda popup: popup.save_button.click())
     assert earlier.read_bytes() != b"earlier"
 
 
 def test_a_manual_count_has_no_mask(counting):
-    assert not counting.mask_button.isEnabled() and counting.export_button.isEnabled()
     assert counting.count_note.text() == TEXT["manual_note"][0]
+
+    def look(popup):
+        assert popup.outputs == ["image"]
+        enabled = [name for name, box in popup.boxes.items() if box.isEnabled()]
+        assert enabled == ["image"]
+
+    use_save_popup(counting, look)
 
 
 def test_the_dish_is_proposed_when_a_photograph_is_opened(window, plate_file):
@@ -1123,7 +1126,9 @@ def test_the_first_marker_starts_the_count(window):
 # Renaming
 
 
-def test_a_click_on_the_name_renames_the_photograph(start, counting, monkeypatch):
+def test_a_click_on_the_name_renames_the_photograph(
+    start, counting, monkeypatch, tmp_path
+):
     def answer(name, button=QDialogButtonBox.StandardButton.Ok):
         """Type a name in the dialog that a click on the name opens."""
 
@@ -1152,15 +1157,9 @@ def test_a_click_on_the_name_renames_the_photograph(start, counting, monkeypatch
     assert names(again.start.plates) == ["E. coli & co 3/4.jpg"]
 
     # Saved images are named after it, as far as a file name can be.
-    suggested = []
-
-    def reject(dialog):
-        suggested.extend(Path(path).name for path in dialog.selectedFiles())
-        return 0
-
-    monkeypatch.setattr(QFileDialog, "exec", reject)
-    QTest.mouseClick(counting.export_button, LEFT)
-    assert suggested == ["E. coli & co 3-4 count.png"]
+    counting._remember_folder(str(tmp_path / "any"))
+    use_save_popup(counting, lambda popup: popup.save_button.click())
+    assert (tmp_path / "E. coli & co 3-4 count.png").exists()
 
     counting.undo.trigger()
     assert counting.windowTitle() == "orientation_6.jpg - petri"
@@ -1370,7 +1369,7 @@ def test_changing_the_language_keeps_the_work_on_screen(qtbot, counting):
     before, place = marked(counting), at(counting, 60, 40)
 
     QTest.mouseClick(portuguese, LEFT)
-    assert "Salvar imagem" in counting.export_button.text()
+    assert "Salvar" in counting.export_button.text()
     assert counting.tool_buttons["marker"].text() == "Colônia"
     assert counting.language_buttons[1].isChecked()
     assert marked(counting) == before and shown_count(counting) == "2"

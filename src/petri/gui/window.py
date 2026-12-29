@@ -73,7 +73,7 @@ from petri.gui.photographs import (
     MASKS,
     Entry,
     Library,
-    Mask,
+    Output,
     Photograph,
     has_work,
 )
@@ -259,14 +259,9 @@ class MainWindow(QMainWindow):
 
         self.export_button = _text_button(text, "export", self.export, "primary")
         column.addWidget(self.export_button)
-        row = QHBoxLayout()
-        self.mask_button = _text_button(text, "export_mask", self.export_masks, "small")
-        text.show(self.mask_button.setToolTip, "mask_hint")
-        row.addWidget(self.mask_button, 1)
         self.clear_button = _text_button(text, "clear", self._stop_counting, "small")
         text.show(self.clear_button.setToolTip, "clear_hint")
-        row.addWidget(self.clear_button, 1)
-        column.addLayout(row)
+        column.addWidget(self.clear_button)
         for button in panel.findChildren(QPushButton):
             # The keyboard stays with the photograph, so that Space pans.
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -564,7 +559,6 @@ class MainWindow(QMainWindow):
         self.tool_help.explain(self.text(f"tool_{tool}_help"))
         self._show_tuning(tuning)
         self.export_button.setEnabled(counting)
-        self.mask_button.setEnabled(automatic)
         self.clear_button.setEnabled(counting)
         self.undo.setEnabled(photograph.can_undo)
         self.redo.setEnabled(photograph.can_redo)
@@ -741,66 +735,46 @@ class MainWindow(QMainWindow):
         self._ignore_second_click()
 
     def export(self) -> None:
-        if target := self._ask_where("export", "export_name"):
-            self.export_to(target)
-
-    def export_masks(self) -> None:
         folder = Path(self._folder())
         if not folder.is_dir():  # such as a USB stick that was taken out
             folder = Path.home()
-        dialog = MaskDialog(self, self.text, folder)
+        dialog = SaveDialog(self, self.text, folder, self.photograph.automatic)
         # Keeping the earlier files returns to the choices.
         while dialog.exec():
-            if self.export_masks_to(dialog.folder, dialog.masks):
+            if self.export_to(dialog.folder, dialog.outputs):
                 break
         dialog.deleteLater()
         self.canvas.setFocus()
 
-    def _ask_where(self, title: str, suggestion: str) -> Path | None:
-        name = _file_name(self.photograph.plate["label"])
-        dialog = QFileDialog(self, self.text(title).rstrip("…"), self._folder())
-        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
-        dialog.setNameFilter("PNG (*.png)")
-        dialog.setDefaultSuffix("png")
-        dialog.selectFile(self.text(suggestion, name=name) + ".png")
-        if not dialog.exec():
-            return None
-        target = dialog.selectedFiles()[0]
-        self._remember_folder(target)
-        return Path(target)
-
-    def export_to(self, target: Path) -> None:
-        self._export(partial(self.photograph.export, target), [target])
-
-    def export_masks_to(self, folder: Path, masks: Sequence[Mask]) -> bool:
-        """Save each mask under the name of the photograph, followed by what it shows.
+    def export_to(self, folder: Path, outputs: Sequence[Output]) -> bool:
+        """Save each file under the name of the photograph, followed by what it shows.
         False if there were earlier files, which are to be kept.
         """
-        label = self.photograph.plate["label"]
-        name = self.text("mask_name", name=_file_name(label))
-        targets = {
-            mask: folder / f"{name} {self.text(f'mask_{mask}')}.png" for mask in masks
+        name = _file_name(self.photograph.plate["label"])
+        image = self.text("export_name", name=name)
+        mask = self.text("mask_name", name=name)
+        stems = {
+            output: (
+                image if output == "image" else f"{mask} {self.text(f'mask_{output}')}"
+            )
+            for output in outputs
         }
+        targets = {output: folder / f"{stem}.png" for output, stem in stems.items()}
         if existing := [path.name for path in targets.values() if path.exists()]:
-            names = "\n".join(existing)
-            body = self.text("replace_body", names=names)
+            body = self.text("replace_body", names="\n".join(existing))
             if not self.confirm(self.text("replace_title"), body, "replace"):
                 return False
         self._memory.setValue("folder", str(folder))
-        save = partial(self.photograph.export_masks, targets)
-        self._export(save, list(targets.values()))
-        return True
-
-    def _export(self, save: Callable[[], None], targets: list[Path]) -> None:
         try:
             with _waiting():
-                save()
+                self.photograph.export(targets)
         except PROBLEMS as error:
             self.warn(self.text("export_failed"), self.text.problem(error))
         else:
-            names = ", ".join(target.name for target in targets)
+            names = ", ".join(path.name for path in targets.values())
             self.canvas.notify(self.text("exported", name=names))
         self.canvas.setFocus()
+        return True
 
     # Dialogs
 
@@ -875,14 +849,16 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
 
-class MaskDialog(QDialog):
-    """Where to save masks, and which of them."""
+class SaveDialog(QDialog):
+    """Where to save, and what: the annotated image, and any masks with it."""
 
-    def __init__(self, parent: QWidget, text: Texts, folder: Path) -> None:
+    def __init__(
+        self, parent: QWidget, text: Texts, folder: Path, automatic: bool
+    ) -> None:
         super().__init__(parent)
         # Made anew each time, and no language button can be reached while it is open,
         # so the texts are set once.
-        self.setWindowTitle(text("export_mask").rstrip("…"))
+        self.setWindowTitle(text("export").rstrip("…"))
         self.setMinimumWidth(420)
         column = QVBoxLayout(self)
         column.setSpacing(8)
@@ -902,12 +878,21 @@ class MaskDialog(QDialog):
         column.addLayout(row)
         column.addSpacing(6)
 
-        self.boxes: dict[Mask, QCheckBox] = {}
-        for mask in MASKS:
-            box = self.boxes[mask] = QCheckBox(text(f"check_{mask}"))
-            box.setChecked(mask == "colonies")
+        self.boxes: dict[Output, QCheckBox] = {}
+        for output in ("image", *MASKS):
+            box = self.boxes[output] = QCheckBox(text(f"check_{output}"))
+            box.setChecked(output == "image")
+            box.setEnabled(output == "image" or automatic)
             box.toggled.connect(self._allow_save)
-            column.addWidget(box)
+        column.addWidget(self.boxes["image"])
+        column.addSpacing(6)
+        title = QHBoxLayout()
+        title.addWidget(QLabel(text("masks"), objectName="subheading"))
+        title.addWidget(_help(text, "mask_hint"))
+        title.addStretch(1)
+        column.addLayout(title)
+        for mask in MASKS:
+            column.addWidget(self.boxes[mask])
         column.addSpacing(6)
 
         buttons = QDialogButtonBox()
@@ -925,8 +910,8 @@ class MaskDialog(QDialog):
         return Path(self.location.text())
 
     @property
-    def masks(self) -> list[Mask]:
-        return [mask for mask, box in self.boxes.items() if box.isChecked()]
+    def outputs(self) -> list[Output]:
+        return [output for output, box in self.boxes.items() if box.isChecked()]
 
     def _browse(self, text: Texts) -> None:
         title = text("choose_folder")
@@ -935,7 +920,7 @@ class MaskDialog(QDialog):
             self.location.setToolTip(str(Path(chosen)))
 
     def _allow_save(self) -> None:
-        self.save_button.setEnabled(bool(self.masks))
+        self.save_button.setEnabled(bool(self.outputs))
 
 
 class Slider(QSlider):

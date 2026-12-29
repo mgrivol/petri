@@ -202,18 +202,21 @@ TEXT = {
         "pode ser editado.",
     ),
     # Files
-    "export": ("Save annotated image", "Salvar imagem anotada"),
+    "export": ("Save…", "Salvar…"),
     "export_name": ("{name} count", "{name} contagem"),
-    "export_mask": ("Save masks", "Salvar máscaras"),
+    "masks": ("Masks", "Máscaras"),
     "mask_hint": (
         "Black and white images of the dish, the usable agar, or the colonies with a "
-        "blue edge. Colonies marked by hand are not in their mask.",
+        "blue edge. Only an automatic count has them. Colonies marked by hand are not "
+        "in their mask.",
         "Imagens em preto e branco da placa, do ágar útil ou das colônias com borda "
-        "azul. As colônias marcadas manualmente não aparecem na máscara delas.",
+        "azul. Só uma contagem automática as tem. As colônias marcadas manualmente não "
+        "aparecem na máscara delas.",
     ),
     "mask_name": ("{name} mask", "{name} máscara"),
     "save_in": ("Save in", "Salvar em"),
     "choose_folder": ("Choose a folder", "Escolher uma pasta"),
+    "check_image": ("Image with the count", "Imagem com a contagem"),
     "check_dish": ("Dish", "Placa"),
     "check_agar": ("Usable agar", "Ágar útil"),
     "check_colonies": ("Colonies", "Colônias"),
@@ -223,7 +226,7 @@ TEXT = {
     "mask_dish": ("dish", "placa"),
     "mask_agar": ("agar", "ágar"),
     "mask_colonies": ("colonies", "colônias"),
-    "replace_title": ("Replace earlier masks?", "Substituir máscaras anteriores?"),
+    "replace_title": ("Replace earlier files?", "Substituir arquivos anteriores?"),
     "replace_body": (
         "These files already exist:\n{names}",
         "Estes arquivos já existem:\n{names}",
@@ -242,7 +245,7 @@ TEXT = {
         "You opened this photograph before. Here is your saved work.",
         "Você já abriu esta fotografia. Aqui está o trabalho salvo.",
     ),
-    "exported": ("Image saved: {name}", "Imagem salva: {name}"),
+    "exported": ("Saved: {name}", "Salvo: {name}"),
     # Problems
     "open_failed": (
         "The photograph could not be opened",
@@ -257,7 +260,7 @@ TEXT = {
         "{problem}\n\nThe window shows the last saved version.",
         "{problem}\n\nA janela mostra a última versão salva.",
     ),
-    "export_failed": ("Nothing was exported", "Nada foi exportado"),
+    "export_failed": ("Not everything was saved", "Nem tudo foi salvo"),
     "start_failed": ("petri could not start", "Não foi possível iniciar o petri"),
     "already_open": ("petri is already open.", "O petri já está aberto."),
     "technical": ("Technical detail: {detail}", "Detalhe técnico: {detail}"),

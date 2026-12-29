@@ -8,7 +8,7 @@
 
 A desktop application, in English or Brazilian Portuguese. It starts in the language of the system, and the buttons at the top right change it.
 
-Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. Under the photograph it gives the final count, and how many of those colonies were found automatically and how many were placed or moved by hand. From an automatic count you can also save masks, black and white images of the dish, the usable agar, or the colonies, whichever you choose. Every edit is saved automatically, and past photographs can be reopened to continue counting.
+Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and **Save** an annotated image to a folder you choose. Under the photograph it gives the final count, and how many of those colonies were found automatically and how many were placed or moved by hand. From an automatic count you can save masks with it, black and white images of the dish, the usable agar, or the colonies, whichever you tick. Every edit is saved automatically, and past photographs can be reopened to continue counting.
 
 Everything about a photograph is on one screen, and can be changed at any time and in any order:
 
