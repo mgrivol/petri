@@ -29,6 +29,13 @@ QToolTip { color: #212529; background: #ffffff; border: 1px solid #ced4da; }
 }
 #help:hover { color: #0b7a6b; border-color: #0b7a6b; background: #e6f4f1; }
 #count { font-size: 40px; font-weight: 600; }
+#warning {
+    padding: 8px 10px;
+    color: #664d03;
+    background: #fff3cd;
+    border: 1px solid #ffda6a;
+    border-radius: 6px;
+}
 
 QPushButton {
     padding: 9px 16px;

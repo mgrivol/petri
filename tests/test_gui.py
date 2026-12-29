@@ -957,6 +957,34 @@ def test_earlier_files_are_replaced_only_if_confirmed(automatic, tmp_path, monke
     assert earlier.read_bytes() != b"earlier"
 
 
+def test_the_popup_warns_of_files_it_would_replace(automatic, tmp_path, monkeypatch):
+    earlier, empty = tmp_path / "earlier", tmp_path / "empty"
+    earlier.mkdir()
+    empty.mkdir()
+    (earlier / "plate count.png").write_bytes(b"earlier")
+    (earlier / "plate mask dish.png").write_bytes(b"earlier")
+    automatic._remember_folder(str(earlier / "any"))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(empty))
+
+    def look(popup):
+        def warned():
+            lines = popup.warning.text().splitlines()[1:]
+            return lines if popup.warning.isVisible() else []
+
+        assert warned() == ["plate count.png"]
+        popup.boxes["dish"].click()
+        assert warned() == ["plate count.png", "plate mask dish.png"]
+        popup.boxes["image"].click()
+        assert warned() == ["plate mask dish.png"]
+        popup.boxes["dish"].click()
+        assert warned() == []
+        popup.boxes["image"].click()
+        QTest.mouseClick(popup.browse_button, LEFT)
+        assert warned() == []
+
+    use_save_popup(automatic, look)
+
+
 def test_a_manual_count_has_no_mask(counting):
     assert counting.count_note.text() == TEXT["manual_note"][0]
 

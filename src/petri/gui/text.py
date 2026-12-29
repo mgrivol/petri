@@ -226,6 +226,10 @@ TEXT = {
     "mask_dish": ("dish", "placa"),
     "mask_agar": ("agar", "ágar"),
     "mask_colonies": ("colonies", "colônias"),
+    "will_replace": (
+        "Save will replace these files:\n{names}",
+        "Salvar vai substituir estes arquivos:\n{names}",
+    ),
     "replace_title": ("Replace earlier files?", "Substituir arquivos anteriores?"),
     "replace_body": (
         "These files already exist:\n{names}",

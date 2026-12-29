@@ -738,7 +738,8 @@ class MainWindow(QMainWindow):
         folder = Path(self._folder())
         if not folder.is_dir():  # such as a USB stick that was taken out
             folder = Path.home()
-        dialog = SaveDialog(self, self.text, folder, self.photograph.automatic)
+        automatic = self.photograph.automatic
+        dialog = SaveDialog(self, self.text, folder, automatic, self._targets)
         # Keeping the earlier files returns to the choices.
         while dialog.exec():
             if self.export_to(dialog.folder, dialog.outputs):
@@ -746,10 +747,8 @@ class MainWindow(QMainWindow):
         dialog.deleteLater()
         self.canvas.setFocus()
 
-    def export_to(self, folder: Path, outputs: Sequence[Output]) -> bool:
-        """Save each file under the name of the photograph, followed by what it shows.
-        False if there were earlier files, which are to be kept.
-        """
+    def _targets(self, folder: Path, outputs: Sequence[Output]) -> dict[Output, Path]:
+        """Each file has the name of the photograph, followed by what it shows."""
         name = _file_name(self.photograph.plate["label"])
         image = self.text("export_name", name=name)
         mask = self.text("mask_name", name=name)
@@ -759,9 +758,15 @@ class MainWindow(QMainWindow):
             )
             for output in outputs
         }
-        targets = {output: folder / f"{stem}.png" for output, stem in stems.items()}
-        if existing := [path.name for path in targets.values() if path.exists()]:
-            body = self.text("replace_body", names="\n".join(existing))
+        return {output: folder / f"{stem}.png" for output, stem in stems.items()}
+
+    def export_to(self, folder: Path, outputs: Sequence[Output]) -> bool:
+        """False if there were earlier files, which are to be kept."""
+        targets = self._targets(folder, outputs)
+        # Asked even though the popup warns: it is easy to click past a warning, and a
+        # replaced file cannot be brought back.
+        if existing := _existing(targets):
+            body = self.text("replace_body", names=existing)
             if not self.confirm(self.text("replace_title"), body, "replace"):
                 return False
         self._memory.setValue("folder", str(folder))
@@ -853,9 +858,16 @@ class SaveDialog(QDialog):
     """Where to save, and what: the annotated image, and any masks with it."""
 
     def __init__(
-        self, parent: QWidget, text: Texts, folder: Path, automatic: bool
+        self,
+        parent: QWidget,
+        text: Texts,
+        folder: Path,
+        automatic: bool,
+        targets: Callable[[Path, Sequence[Output]], dict[Output, Path]],
     ) -> None:
         super().__init__(parent)
+        self._text = text
+        self._targets = targets
         # Made anew each time, and no language button can be reached while it is open,
         # so the texts are set once.
         self.setWindowTitle(text("export").rstrip("…"))
@@ -873,7 +885,7 @@ class SaveDialog(QDialog):
         self.browse_button.setIcon(icon)
         self.browse_button.setToolTip(text("choose_folder"))
         self.browse_button.setAccessibleName(text("choose_folder"))
-        self.browse_button.clicked.connect(partial(self._browse, text))
+        self.browse_button.clicked.connect(self._browse)
         row.addWidget(self.browse_button)
         column.addLayout(row)
         column.addSpacing(6)
@@ -883,7 +895,7 @@ class SaveDialog(QDialog):
             box = self.boxes[output] = QCheckBox(text(f"check_{output}"))
             box.setChecked(output == "image")
             box.setEnabled(output == "image" or automatic)
-            box.toggled.connect(self._allow_save)
+            box.toggled.connect(self._follow_choices)
         column.addWidget(self.boxes["image"])
         column.addSpacing(6)
         title = QHBoxLayout()
@@ -894,6 +906,8 @@ class SaveDialog(QDialog):
         for mask in MASKS:
             column.addWidget(self.boxes[mask])
         column.addSpacing(6)
+        self.warning = QLabel(objectName="warning", wordWrap=True)
+        column.addWidget(self.warning)
 
         buttons = QDialogButtonBox()
         self.save_button = QPushButton(text("save"), objectName="primary")
@@ -904,6 +918,7 @@ class SaveDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         column.addWidget(buttons)
+        self._follow_choices()
 
     @property
     def folder(self) -> Path:
@@ -913,14 +928,20 @@ class SaveDialog(QDialog):
     def outputs(self) -> list[Output]:
         return [output for output, box in self.boxes.items() if box.isChecked()]
 
-    def _browse(self, text: Texts) -> None:
-        title = text("choose_folder")
+    def _browse(self) -> None:
+        title = self._text("choose_folder")
         if chosen := QFileDialog.getExistingDirectory(self, title, str(self.folder)):
             self.location.setText(str(Path(chosen)))
             self.location.setToolTip(str(Path(chosen)))
+            self._follow_choices()
 
-    def _allow_save(self) -> None:
+    def _follow_choices(self) -> None:
+        """Allow saving if anything is chosen, and warn of files it would replace."""
         self.save_button.setEnabled(bool(self.outputs))
+        existing = _existing(self._targets(self.folder, self.outputs))
+        self.warning.setText(self._text("will_replace", names=existing))
+        self.warning.setVisible(bool(existing))
+        self.adjustSize()  # The warning needs room of its own.
 
 
 class Slider(QSlider):
@@ -1182,6 +1203,11 @@ def _thumbnail(library: Library, plate: sqlite3.Row) -> QIcon:
         return QIcon(blank)
     reader.setScaledSize(reader.size().scaled(size, Qt.AspectRatioMode.KeepAspectRatio))
     return QIcon(QPixmap.fromImageReader(reader))
+
+
+def _existing(targets: dict[Output, Path]) -> str:
+    """The names of the files that are there already, one on each line."""
+    return "\n".join(path.name for path in targets.values() if path.exists())
 
 
 def _file_name(label: str) -> str:
