@@ -12,9 +12,10 @@ import hashlib
 import json
 import os
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
+from typing import Literal, get_args
 
 from PIL import Image
 
@@ -27,7 +28,7 @@ from petri.errors import PetriError
 from petri.gui.outline import first_guess
 from petri.imaging.images import open_oriented
 from petri.reporting.annotate import annotated_png
-from petri.reporting.mask import mask_png
+from petri.reporting.mask import mask_png, region_mask_png
 from petri.storage.database import Database
 from petri.storage.images import ImageStore
 from petri.storage.repository import (
@@ -43,6 +44,10 @@ from petri.storage.repository import (
 PROJECT = "petri desktop"
 
 type Entry = tuple[sqlite3.Row, Revision | None]
+
+# The segmentations that can be saved as masks, in the order of the pipeline.
+Mask = Literal["dish", "agar", "colonies"]
+MASKS: tuple[Mask, ...] = get_args(Mask)
 
 
 class Library:
@@ -422,8 +427,20 @@ class Photograph:
     def export(self, target: Path) -> None:
         _write(target, annotated_png(self.oriented(), self.revision))
 
-    def export_mask(self, target: Path) -> None:
-        _write(target, mask_png(self.size, self.revision.shapes().values()))
+    def export_masks(self, targets: Mapping[Mask, Path]) -> None:
+        for mask, target in targets.items():
+            _write(target, self._mask_png(mask))
+
+    def _mask_png(self, mask: Mask) -> bytes:
+        if mask == "colonies":
+            return mask_png(self.size, self.revision.shapes().values())
+        region = self.outline
+        if mask == "agar":
+            # The dashed line of the window, within which `plate` lets colonies be
+            # found.
+            usable = self.tuning.usable
+            region = replace(region, rx=region.rx * usable, ry=region.ry * usable)
+        return region_mask_png(self.size, region)
 
 
 def _write(target: Path, image: bytes) -> None:

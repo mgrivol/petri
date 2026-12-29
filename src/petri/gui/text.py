@@ -204,14 +204,31 @@ TEXT = {
     # Files
     "export": ("Save annotated image…", "Salvar imagem anotada…"),
     "export_name": ("{name} count", "{name} contagem"),
-    "export_mask": ("Save mask…", "Salvar máscara…"),
+    "export_mask": ("Save masks…", "Salvar máscaras…"),
     "mask_hint": (
-        "A black and white image of the colonies with a blue edge. Colonies marked by "
-        "hand are not in it.",
-        "Uma imagem em preto e branco das colônias com borda azul. As colônias marcadas "
-        "manualmente não aparecem nela.",
+        "Black and white images of the dish, the usable agar, or the colonies with a "
+        "blue edge. Colonies marked by hand are not in their mask.",
+        "Imagens em preto e branco da placa, do ágar útil ou das colônias com borda "
+        "azul. As colônias marcadas manualmente não aparecem na máscara delas.",
     ),
     "mask_name": ("{name} mask", "{name} máscara"),
+    "save_in": ("Save in", "Salvar em"),
+    "choose_folder": ("Choose a folder", "Escolher uma pasta"),
+    "check_dish": ("Dish", "Placa"),
+    "check_agar": ("Usable agar", "Ágar útil"),
+    "check_colonies": ("Colonies", "Colônias"),
+    "save": ("Save", "Salvar"),
+    "cancel": ("Cancel", "Cancelar"),
+    # The end of each file name.
+    "mask_dish": ("dish", "placa"),
+    "mask_agar": ("agar", "ágar"),
+    "mask_colonies": ("colonies", "colônias"),
+    "replace_title": ("Replace earlier masks?", "Substituir máscaras anteriores?"),
+    "replace_body": (
+        "These files already exist:\n{names}",
+        "Estes arquivos já existem:\n{names}",
+    ),
+    "replace": ("Replace", "Substituir"),
     # Notices
     "outside": (
         "That point is outside the outline.",

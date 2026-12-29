@@ -88,7 +88,7 @@ def _draw_overlay(image: Image.Image, revision: Revision) -> None:
     halo = line + 2 * max(1, round(unit))
     radius = max(3, round(8 * unit))
 
-    outline = _outline_points(revision.roi)
+    outline = outline_points(revision.roi)
     for width, color in ((halo, HALO), (line, OUTLINE)):
         draw.line(outline, fill=color, width=width, joint="curve")
 
@@ -115,7 +115,7 @@ def _draw_overlay(image: Image.Image, revision: Revision) -> None:
                 draw.line((x, y - r, x, y + r), fill=color, width=width)
 
 
-def _outline_points(roi: Ellipse) -> list[tuple[float, float]]:
+def outline_points(roi: Ellipse) -> list[tuple[float, float]]:
     angle = math.radians(roi.angle_deg)
     points = []
     for step in range(OUTLINE_STEPS + 1):

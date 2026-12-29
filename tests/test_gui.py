@@ -859,25 +859,105 @@ def test_an_automatic_count_adds_to_one_made_by_hand(window, plate_file):
     assert marked(window) == before
 
 
-def test_the_mask_has_the_colonies_that_were_found(automatic, tmp_path, monkeypatch):
+def use_mask_popup(window, act):
+    """Open the popup that saves masks, and do something in it."""
+
+    def run():
+        popup = QApplication.activeModalWidget()
+        try:
+            act(popup)
+        finally:
+            if popup.isVisible():
+                popup.reject()  # rather than wait for ever after a failure
+
+    QTimer.singleShot(100, run)
+    QTest.mouseClick(window.mask_button, LEFT)
+
+
+def test_only_the_colonies_are_saved_unless_more_is_chosen(automatic, tmp_path):
+    folder = tmp_path / "masks"
+    folder.mkdir()
+    automatic._remember_folder(str(folder / "any"))
     click(automatic, *COLONIES[0][:2], RIGHT)
-    automatic._remember_folder(str(tmp_path / "any"))
-    suggested = []
 
-    def accept():
-        dialog = QApplication.activeModalWidget()
-        suggested.extend(Path(name) for name in dialog.selectedFiles())
-        dialog.accept()
+    def save(popup):
+        assert popup.folder == folder
+        assert popup.masks == ["colonies"]
+        QTest.mouseClick(popup.save_button, LEFT)
 
-    QTimer.singleShot(100, accept)
-    QTest.mouseClick(automatic.mask_button, LEFT)
-    assert suggested == [tmp_path / "plate mask.png"]
-    with Image.open(suggested[0]) as mask:
+    use_mask_popup(automatic, save)
+    assert [path.name for path in folder.iterdir()] == ["plate mask colonies.png"]
+    with Image.open(folder / "plate mask colonies.png") as mask:
         assert mask.size == automatic.photograph.size
         assert {value for _, value in mask.getcolors()} == {0, 255}
         values = [mask.getpixel((x, y)) for x, y, _ in COLONIES]
         assert values == [0] + [255] * (len(COLONIES) - 1)
         assert mask.getpixel((400, 400)) == 0
+
+
+def test_the_chosen_masks_are_saved_in_the_chosen_folder(
+    automatic, tmp_path, monkeypatch
+):
+    folder = tmp_path / "masks"
+    folder.mkdir()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(folder))
+
+    def save(popup):
+        QTest.mouseClick(popup.browse_button, LEFT)
+        for box in popup.boxes.values():
+            box.setChecked(False)
+        assert not popup.save_button.isEnabled()
+        popup.boxes["dish"].click()
+        popup.boxes["agar"].click()
+        QTest.mouseClick(popup.save_button, LEFT)
+
+    use_mask_popup(automatic, save)
+    assert sorted(path.name for path in folder.iterdir()) == [
+        "plate mask agar.png",
+        "plate mask dish.png",
+    ]
+    # Between the usable agar and the rim, and outside the dish.
+    rim = (round(DISH.cx + 0.985 * DISH.rx), round(DISH.cy))
+    points = [(400, 400), rim, (5, 5)]
+    for name, values in (("dish", [255, 255, 0]), ("agar", [255, 0, 0])):
+        with Image.open(folder / f"plate mask {name}.png") as mask:
+            assert mask.size == automatic.photograph.size
+            assert {value for _, value in mask.getcolors()} == {0, 255}
+            assert [mask.getpixel(point) for point in points] == values
+
+    # The folder is offered again, with the usual choice.
+    def cancel(popup):
+        assert popup.folder == folder and popup.masks == ["colonies"]
+        QTest.mouseClick(popup.cancel_button, LEFT)
+
+    use_mask_popup(automatic, cancel)
+    assert len(list(folder.iterdir())) == 2
+
+
+def test_earlier_masks_are_replaced_only_if_confirmed(automatic, tmp_path, monkeypatch):
+    folder = tmp_path / "masks"
+    folder.mkdir()
+    automatic._remember_folder(str(folder / "any"))
+    earlier = folder / "plate mask colonies.png"
+    earlier.write_bytes(b"earlier")
+    monkeypatch.setattr(MainWindow, "confirm", lambda *_: False)
+    shown = []
+
+    def save_then_give_up(popup):
+        shown.append(popup)
+        if len(shown) == 1:
+            # Keeping the file returns to the popup.
+            QTimer.singleShot(100, lambda: save_then_give_up(popup))
+            popup.save_button.click()
+        else:
+            popup.reject()
+
+    use_mask_popup(automatic, save_then_give_up)
+    assert len(shown) == 2 and earlier.read_bytes() == b"earlier"
+
+    monkeypatch.setattr(MainWindow, "confirm", lambda *_: True)
+    use_mask_popup(automatic, lambda popup: popup.save_button.click())
+    assert earlier.read_bytes() != b"earlier"
 
 
 def test_a_manual_count_has_no_mask(counting):

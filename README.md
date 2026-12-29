@@ -8,7 +8,7 @@
 
 A desktop application, in English or Brazilian Portuguese. It starts in the language of the system, and the buttons at the top right change it.
 
-Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. Under the photograph it gives the final count, and how many of those colonies were found automatically and how many were placed or moved by hand. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
+Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. Under the photograph it gives the final count, and how many of those colonies were found automatically and how many were placed or moved by hand. From an automatic count you can also save masks, black and white images of the dish, the usable agar, or the colonies, whichever you choose. Every edit is saved automatically, and past photographs can be reopened to continue counting.
 
 Everything about a photograph is on one screen, and can be changed at any time and in any order:
 
@@ -43,7 +43,7 @@ It has only been run on Linux so far. The lab uses Windows 11.
 - The more colonies, the larger the error: typically 8 with 51 to 150 colonies, and 33 with 151 to 300.
 - On an overgrown plate the number means nothing, even when it looks reasonable. `petri` does not notice such plates.
 - It does not tell species or contamination apart.
-- The edges of the colonies, and so the mask, are approximate. Nobody has measured them yet.
+- The edges of the colonies, and so their mask, are approximate. Nobody has measured them yet.
 
 The detector learned from [AGAR](https://agar.neurosys.com/), which is licensed for non-commercial use only (CC BY-NC 2.0), and from [Solymosi and Nagy (2023)](https://doi.org/10.6084/m9.figshare.22022540.v3).
 
