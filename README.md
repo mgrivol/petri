@@ -8,22 +8,21 @@
 
 A desktop application, in English or Brazilian Portuguese. It starts in the language of the system, and the buttons at the top right change it.
 
-Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
+Open a JPEG or PNG photograph and `petri` finds the dish. Count the colonies automatically or by hand, correct the markers, and save an annotated image. Under the photograph it gives the final count, and how many of those colonies were found automatically and how many were placed or moved by hand. An automatic count can also be saved as a mask, a black and white image of the colonies. Every edit is saved automatically, and past photographs can be reopened to continue counting.
 
 Everything about a photograph is on one screen, and can be changed at any time and in any order:
 
 - **On the photograph**: the outline of the dish, the markers, and spots that show `petri` what bare agar and colonies look like. **A click marks** in the panel chooses what a click places.
 - **In the panel**: how much of the agar is usable, and how small and large a colony can be. All of it is optional.
+- **Above it**: the name of the photograph. Click it to rename the photograph in `petri`; the extension stays. The file it was opened from keeps its name, and saved images take the new one.
 
 Longer explanations stay out of the way: hold the mouse over a **?** to read one.
 
-The **Marks** slider fades everything drawn over the photograph, to see what is under it.
+The **Marks** slider fades everything drawn over the photograph, to see what is under it. A click on it moves it there.
 
 **An automatic count follows these changes.** It is made again after each one, which takes about a second, and keeps the corrections: markers placed by hand stay, and colonies that were removed stay removed. A count made by hand only loses the markers that a new outline leaves out. **Undo** takes back any change, also after a restart, so changes need no confirmation. Only **Reset** cannot be undone, and asks first.
 
 The first screen lists the photographs in two sections: those to continue with, and those not started yet. The **•••** button on a photograph, or a right click, can reset or remove it. Resetting erases everything saved about it and moves it to the second section. **Reset** above an open photograph does the same, and keeps it open to start again. Removing deletes it from `petri`, with everything saved about it, whichever section it is in. The file it was opened from is never changed or deleted.
-
-The count, the dish and the colonies to find each have a **Checked** tick in the panel. Changing something ticks it, and a click ticks what was right as it was, or takes the tick away. What `petri` does on its own never ticks anything, and an automatic count that was made again starts without a tick.
 
 It has only been run on Linux so far. The lab uses Windows 11.
 

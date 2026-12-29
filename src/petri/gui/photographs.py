@@ -42,9 +42,6 @@ from petri.storage.repository import (
 # in the former web interface stay in the database, but nothing lists them.
 PROJECT = "petri desktop"
 
-# What the researcher takes part in, and can tick as checked.
-OUTLINE, PLATE, COUNT = "outline", "plate", "count"
-
 type Entry = tuple[sqlite3.Row, Revision | None]
 
 
@@ -126,11 +123,7 @@ class Library:
 def has_work(entry: Entry) -> bool:
     """Whether anything was saved about a photograph."""
     plate, revision = entry
-    return (
-        revision is not None
-        or plate["tuning"] is not None
-        or plate["tuning_checked"] is not None
-    )
+    return revision is not None or plate["tuning"] is not None
 
 
 class Photograph:
@@ -163,36 +156,30 @@ class Photograph:
         if _version(before) != _version(self.revision):
             self._undone.clear()
 
-    # What the researcher checked
+    @property
+    def name_parts(self) -> tuple[str, str]:
+        """The name, split before the extension of the file it was opened from. The
+        extension is empty if the name does not end with it.
+        """
+        label, extension = self.plate["label"], Path(self.plate["filename"]).suffix
+        end = len(label)
+        if label.lower().endswith(extension.lower()):
+            end -= len(extension)
+        return label[:end], label[end:]
 
-    def is_checked(self, step: str) -> bool:
-        """What the researcher said, or else whether they changed anything there."""
-        if step == OUTLINE:
-            return bool(self.plate["outline_checked"])  # also set by a change
-        if step == PLATE:
-            said, changed = self.plate["tuning_checked"], self.plate["tuning"]
-        elif self.counting:
-            # Corrections brought along were not checked against this count.
-            said, changed = self.revision.row["checked"], self._corrected_here
-        else:
-            return False
-        return bool(changed) if said is None else bool(said)
-
-    def set_checked(self, step: str, checked: bool) -> None:
-        if step == COUNT:
+    def rename(self, stem: str) -> None:
+        """Change the name up to its extension, which stays. Only in petri: no file is
+        renamed. A blank name changes nothing.
+        """
+        extension = self.name_parts[1]
+        stem = stem.strip()[: 200 - len(extension)]
+        name = stem + extension
+        if stem and name != self.plate["label"]:
             self._require_latest()
-            row = self._unfinished().row
-            self.revision = self._repository.check_count(
-                row["id"], row["save_sequence"], checked
-            )
-            return
-        if step == OUTLINE and self.revision is None:
-            # An outline that was found right is worth keeping.
-            self.revision = self._repository.create_revision(
-                self.plate["id"], self.outline
-            )
-        column = "outline_checked" if step == OUTLINE else "tuning_checked"
-        self.plate = self._repository.check_plate(self.plate["id"], column, checked)
+            plate_id = self.plate["id"]
+            self._repository.rename_plate(plate_id, name, self.outline)
+            self.plate, self.revision = self._repository.plate(plate_id)
+            self._undone.clear()
 
     # Outline
 
@@ -210,17 +197,15 @@ class Photograph:
         """The outline found in the photograph, whatever it is now. Changes nothing."""
         return detector.find_dish(self.oriented().pixels)
 
-    def set_outline(self, outline: Ellipse, by_hand: bool = True) -> int:
+    def set_outline(self, outline: Ellipse) -> int:
         """Save a different outline. Returns how many markers placed by hand are now
         outside, and were removed.
-
-        One that petri found has not been checked, whatever was there before.
         """
         if self.revision and outline == self.revision.roi:
             return 0
         found = set(self.revision.starting) if self.revision else ()
         own = [marker for marker in self.markers if marker not in found]
-        self._change(outline=outline, outline_by_hand=by_hand)
+        self._change(outline=outline)
         return sum(not contains(outline, marker.x, marker.y) for marker in own)
 
     # What the researcher knows about the plate. Only an automatic count uses it.
@@ -299,7 +284,6 @@ class Photograph:
         counting: bool | None = None,
         automatic: bool | None = None,
         outline: Ellipse | None = None,
-        outline_by_hand: bool = True,
         tuning: Tuning | None = None,
         added: Correction | None = None,
     ) -> None:
@@ -309,20 +293,11 @@ class Photograph:
         self._require_latest()
         counting = self.counting if counting is None else counting
         automatic = self.automatic if automatic is None else automatic
-        plate_changes: dict[str, str | int | None] = {}
-        if outline not in (None, self.outline):
-            # A change counts as checked, unless the researcher said otherwise.
-            said = self.plate["outline_checked"]
-            ticked = 1 if said is None else said
-            plate_changes["outline_checked"] = ticked if outline_by_hand else None
+        plate_changes: dict[str, str] = {}
         if tuning is not None:
             plate_changes["tuning"] = json.dumps(asdict(tuning))
         outline, tuning = outline or self.outline, tuning or self.tuning
         found = self._find_colonies(outline, tuning) if automatic else {}
-        checked = True if added else None
-        if counting and self.counting and not (automatic or self.automatic):
-            # A count by hand is still the same one.
-            checked = self.is_checked(COUNT) or self.revision.row["checked"]
         corrections = []
         if counting and self.revision:
             found, corrections = carry_over(
@@ -336,7 +311,6 @@ class Photograph:
             detector=detector.VERSION if automatic else None,
             shapes=found,
             corrections=[*corrections, added] if added else corrections,
-            checked=checked,
             tuning=tuning,
             plate_changes=plate_changes,
             before=self.outline,

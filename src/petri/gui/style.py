@@ -1,7 +1,5 @@
 """Colors, fonts and the icon. The same on every system, whatever its theme."""
 
-from functools import cache
-
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication
@@ -21,7 +19,6 @@ QToolTip { color: #212529; background: #ffffff; border: 1px solid #ced4da; }
 #heading { font-size: 17px; font-weight: 600; }
 #subheading { font-weight: 600; }
 #muted { color: #5c636a; font-size: 13px; }
-#name { font-weight: 600; padding: 0 10px; }
 #zoom { color: #5c636a; }
 #help {
     color: #5c636a;
@@ -53,8 +50,13 @@ QPushButton#primary:focus { border-color: #053a33; }
 QPushButton:disabled { color: #adb5bd; border-color: #e9ecef; }
 QPushButton#primary:disabled { color: #ffffff; border-color: #a9cfc9; background: #a9cfc9; }
 QPushButton#small { padding: 7px 8px; font-size: 13px; }
-QPushButton#check { padding: 3px 6px; border: none; color: #5c636a; font-size: 13px; }
-QPushButton#check:disabled { color: #ced4da; }
+QPushButton#name {
+    padding: 6px 10px;
+    font-weight: 600;
+    text-align: left;
+    border-color: transparent;
+}
+QPushButton#name:hover { border-color: #ced4da; }
 
 QPushButton#language { padding: 6px 10px; border: none; color: #5c636a; }
 QPushButton#language:checked { color: #0b7a6b; background: #e6f4f1; }
@@ -119,32 +121,6 @@ def apply_style(app: QApplication) -> None:
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setStyleSheet(STYLE)
     app.setWindowIcon(app_icon())
-
-
-@cache
-def check_icon(checked: bool) -> QIcon:
-    """An empty ring, or a tick once the researcher checked something."""
-    ink = QColor("#0b7a6b")
-    pixmap = QPixmap(72, 72)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(QPen(ink, 6))
-    painter.setBrush(ink if checked else Qt.BrushStyle.NoBrush)
-    painter.drawEllipse(QRectF(5, 5, 62, 62))
-    if checked:
-        painter.setPen(
-            QPen(
-                QColor("#ffffff"),
-                9,
-                Qt.PenStyle.SolidLine,
-                Qt.PenCapStyle.RoundCap,
-                Qt.PenJoinStyle.RoundJoin,
-            )
-        )
-        painter.drawPolyline([QPointF(21, 37), QPointF(32, 48), QPointF(52, 26)])
-    painter.end()
-    return QIcon(pixmap)
 
 
 def app_icon() -> QIcon:

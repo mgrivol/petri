@@ -65,7 +65,7 @@ Each place keeps its number, so that it can be referred to. A new one takes the 
 | --- | --- | --- | --- | --- |
 | 18 | Colony edge | Where a colony starts and ends | The mask, and any measurement of size | No: moving a marker even drops its edge |
 | 19 | Species | The species or type of each colony | The breakdown the lab wants. Label a few, suggest the rest | No |
-| 20 | Checked areas | Which areas, or the whole plate, were checked | Tell "correct" from "not looked at yet" | Partly: the count, the dish and the description of the colonies can each be ticked as checked, and a change ticks them. Not for single areas, and nothing uses the ticks |
+| 20 | Checked areas | Which areas, or the whole plate, were checked | Tell "correct" from "not looked at yet" | No |
 | 21 | Corrections as examples | The right answer on the lab's own plates | A model that has learned from the lab's photographs | Partly: corrections of markers are saved, but `tools/train_detector.py` does not use them |
 
 ## Asking well

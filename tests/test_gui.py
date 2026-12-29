@@ -17,8 +17,10 @@ from PySide6.QtGui import QDropEvent, QEnterEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QDialogButtonBox,
     QFileDialog,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QToolButton,
     QToolTip,
@@ -30,7 +32,7 @@ from petri.domain.tuning import Tuning
 from petri.gui import app
 from petri.gui import outline as edits
 from petri.gui.photographs import Library
-from petri.gui.style import apply_style, check_icon
+from petri.gui.style import apply_style
 from petri.gui.text import TEXT, Texts
 from petri.gui.window import MainWindow
 from petri.storage.repository import Repository, parsed_tuning
@@ -906,10 +908,8 @@ def test_the_outline_can_be_fitted_automatically_again(window, plate_file):
     found = window.photograph.outline
     window._change_outline(edits.move(found, 40, -30, window.photograph.size))
     assert window.photograph.outline != found
-    assert ticked(window) == ["outline"]
     QTest.mouseClick(window.refit_button, LEFT)
-    # petri found this one, so nobody has checked it.
-    assert window.photograph.outline == found and ticked(window) == []
+    assert window.photograph.outline == found
 
     # The markers stay.
     click(window, 400, 400)
@@ -1029,39 +1029,10 @@ def test_a_drag_stops_at_the_edge_of_the_photograph():
     assert stretched.cx - stretched.rx == pytest.approx(50)
 
 
-# What the researcher checked
-
-
-def ticked(window):
-    names = [part for part in window.checks if window.photograph.is_checked(part)]
-    for part, check in window.checks.items():
-        assert check.icon().cacheKey() == check_icon(part in names).cacheKey()
-    return names
-
-
-def test_a_change_ticks_its_part(start, automatic):
-    # petri did everything so far.
-    assert ticked(automatic) == []
-    x, y, _ = COLONIES[0]
-    click(automatic, x, y, RIGHT)
-    assert ticked(automatic) == ["count"]
-    # Another count has not been checked, though the correction was brought along.
-    use_tool(automatic, "agar")
-    click(automatic, 400, 400)
-    assert ticked(automatic) == ["plate"]
-    drag_outline(automatic, 10, 0)
-    assert ticked(automatic) == ["outline", "plate"]
-    assert ticked(start()) == ["outline", "plate"]
-    for expected in (["plate"], ["count"], []):
-        automatic.undo.trigger()
-        assert ticked(automatic) == expected
-
-
 def test_the_first_marker_starts_the_count(window):
     window.open_file(IMAGES / "orientation_6.jpg")
-    assert not window.checks["count"].isEnabled()
     click(window, 60, 40)
-    assert shown_count(window) == "1" and ticked(window) == ["count"]
+    assert shown_count(window) == "1"
     window.undo.trigger()
     # Not zero, as nobody counted this plate.
     assert shown_count(window) is None
@@ -1069,30 +1040,70 @@ def test_the_first_marker_starts_the_count(window):
     assert shown_count(window) == "1"
 
 
-def test_what_needs_no_change_can_be_ticked(automatic):
-    before = marked(automatic)
-    for part in ("outline", "plate", "count"):
-        automatic._ignore_mouse(False)
-        # The second click of a double click must not take the tick away.
-        for _ in range(2):
-            click_check(automatic, part)
-        assert part in ticked(automatic)
-    assert ticked(automatic) == ["count", "outline", "plate"]
-    assert marked(automatic) == before
-    assert automatic.focusWidget() is automatic.canvas
-    automatic._ignore_mouse(False)
-    click_check(automatic, "count")
-    assert ticked(automatic) == ["outline", "plate"]
+# Renaming
 
 
-def click_check(window, part):
-    """Through the window, which may be ignoring the mouse."""
-    check = window.checks[part]
-    if part != "count":
-        window.settings.ensureWidgetVisible(check)
-        QTest.qWait(0)
-    place = check.mapTo(window, check.rect().center())
-    QTest.mouseClick(window.windowHandle(), LEFT, pos=place)
+def test_a_click_on_the_name_renames_the_photograph(start, counting, monkeypatch):
+    def answer(name, button=QDialogButtonBox.StandardButton.Ok):
+        """Type a name in the dialog that a click on the name opens."""
+
+        def fill():
+            dialog = QApplication.activeModalWidget()
+            field = dialog.findChild(QLineEdit)
+            # Without the extension, which cannot be changed.
+            assert field.text() == counting.photograph.plate["label"][: -len(".jpg")]
+            field.setText(name)
+            dialog.findChild(QDialogButtonBox).button(button).click()
+
+        QTimer.singleShot(0, fill)
+        QTest.mouseClick(counting.name, LEFT)
+
+    click(counting, 60, 40)
+    answer("Other", QDialogButtonBox.StandardButton.Cancel)
+    assert counting.name.text() == "orientation_6.jpg"
+
+    answer("E. coli & co 3/4")
+    assert counting.name.text() == "E. coli && co 3/4.jpg"  # shown with one "&"
+    assert counting.windowTitle() == "E. coli & co 3/4.jpg - petri"
+    assert counting.focusWidget() is counting.canvas and shown_count(counting) == "1"
+    again = start()
+    assert again.windowTitle() == "E. coli & co 3/4.jpg - petri"
+    again.show_start()
+    assert names(again.start.plates) == ["E. coli & co 3/4.jpg"]
+
+    # Saved images are named after it, as far as a file name can be.
+    suggested = []
+
+    def reject(dialog):
+        suggested.extend(Path(path).name for path in dialog.selectedFiles())
+        return 0
+
+    monkeypatch.setattr(QFileDialog, "exec", reject)
+    QTest.mouseClick(counting.export_button, LEFT)
+    assert suggested == ["E. coli & co 3-4 count.png"]
+
+    counting.undo.trigger()
+    assert counting.windowTitle() == "orientation_6.jpg - petri"
+    assert shown_count(counting) == "1"
+
+
+def click_slider(slider, share):
+    """Press the mouse this far along a slider, where 0 is its left end."""
+    place = QPoint(round(share * (slider.width() - 1)), slider.height() // 2)
+    QTest.mouseClick(slider, LEFT, pos=place)
+
+
+def test_a_click_on_the_marks_slider_moves_it_there(counting):
+    slider = counting.opacity
+    for share, value in ((0, 0), (0.5, 50), (1, 100), (0.2, 20)):
+        click_slider(slider, share)
+        assert slider.value() == pytest.approx(value, abs=3)
+    # It can be dragged on from there.
+    y = slider.height() // 2
+    QTest.mousePress(slider, LEFT, pos=QPoint(slider.width() // 2, y))
+    QTest.mouseMove(slider, QPoint(slider.width() - 1, y))
+    QTest.mouseRelease(slider, LEFT, pos=QPoint(slider.width() - 1, y))
+    assert slider.value() == 100
 
 
 # Describing the plate

@@ -108,13 +108,15 @@ def test_an_outline_finished_before_counting_can_still_be_counted(settings, phot
 def test_every_kind_of_change_can_be_undone_after_a_restart(settings, photograph):
     def state(shown):
         places = [(marker.x, marker.y) for marker in shown.markers]
-        return shown.outline, shown.tuning, shown.counting, places, checked(shown)
+        name = shown.plate["label"]
+        return shown.outline, shown.tuning, shown.counting, places, name
 
     photograph.set_outline(OUTLINE)
     photograph.start_counting()
     changes = [
         lambda: photograph.add(60, 40),
         lambda: photograph.add(30, 40),
+        lambda: photograph.rename("Sample 7"),
         lambda: photograph.set_outline(Ellipse(60, 40, 20, 38, 0)),
         lambda: photograph.set_tuning(Tuning(usable=0.9)),
         lambda: photograph.add_spot("agar", 60, 45),
@@ -135,15 +137,6 @@ def test_every_kind_of_change_can_be_undone_after_a_restart(settings, photograph
         assert state(again) == expected
     assert not again.can_redo
     assert state(Library(settings).open(photograph.plate["id"])) == states[-1]
-
-
-def test_a_tick_made_between_undo_and_redo_is_kept(photograph):
-    photograph.set_outline(OUTLINE)
-    photograph.undo()
-    photograph.set_checked("outline", True)
-    photograph.redo()
-    photograph.undo()
-    assert photograph.is_checked("outline")
 
 
 def test_undoing_past_a_finished_count_leaves_it_as_it_was(settings, draft):
@@ -190,8 +183,6 @@ def test_a_data_folder_from_before_automatic_counts_opens(settings, draft):
     photograph = Library(settings).open(plate_id)
     assert photograph.markers == before and photograph.counting
     assert not photograph.automatic and photograph.revision.shapes() == {}
-    # Work from before the steps could be ticked still shows.
-    assert photograph.is_checked("count") and not photograph.is_checked("plate")
     photograph.add(50, 40)
     assert len(photograph.markers) == 2
 
@@ -238,44 +229,36 @@ def test_what_is_known_about_a_plate_is_saved_with_it(settings, photograph):
     assert again.tuning.places("agar") == []
 
 
-def checked(photograph):
-    return [s for s in ("outline", "plate", "count") if photograph.is_checked(s)]
+def test_renaming_changes_only_the_name_in_petri(settings, library, tmp_path):
+    source = tmp_path / "plate.jpg"
+    source.write_bytes((IMAGES / "orientation_1.jpg").read_bytes())
+    photograph = library.open(library.add(source))
+    originals = settings.workspace / "originals"
+    copies = [path.name for path in originals.iterdir()]
+    photograph.rename("  ")
+    assert photograph.revision is None and photograph.plate["label"] == "plate.jpg"
+    photograph.rename(" Sample 7 ")
 
-
-def test_checked_steps_are_saved(settings, library, photograph):
-    def restarted():
-        return Library(settings).open(photograph.plate["id"])
-
-    # Counting on the outline that was proposed does not check it.
-    photograph.start_counting()
-    assert checked(photograph) == []
-    photograph.set_checked("outline", True)
-    photograph.set_checked("plate", True)
-    photograph.set_checked("count", True)
-    assert checked(restarted()) == ["outline", "plate", "count"]
-    # What the researcher said stands, whatever they change afterwards.
-    photograph.set_checked("plate", False)
-    photograph.set_checked("count", False)
-    photograph.add_spot("agar", 60, 40)
-    photograph.add(60, 40)
-    assert checked(restarted()) == ["outline"]
-
+    again = Library(settings).open(photograph.plate["id"])
+    assert again.plate["label"] == "Sample 7.jpg" and not again.counting
+    assert [path.name for path in originals.iterdir()] == copies
+    assert source.exists()
+    # The same file is still the same photograph.
+    assert library.add(source) == photograph.plate["id"]
+    # A reset erases the work, not the name.
     library.reset(photograph.plate["id"])
-    assert checked(restarted()) == []
-    # An outline that is right as it was proposed is saved with the tick.
-    again = restarted()
-    again.set_checked("outline", True)
-    assert restarted().revision.roi == again.outline
-    library.reset(photograph.plate["id"])
-    restarted().set_checked("plate", True)
-    assert listed(library) == [[photograph.plate["id"]], []]
+    assert library.open(photograph.plate["id"]).plate["label"] == "Sample 7.jpg"
 
 
-def test_checking_a_finished_count_opens_a_new_draft(settings, draft):
+def test_renaming_a_finished_count_leaves_it_as_it_was(settings, draft):
+    draft.add(60, 40)
     finish(settings, draft)
-    finished = draft.revision.row["id"]
-    draft.set_checked("count", True)
-    assert draft.is_checked("count") and draft.revision.row["id"] != finished
+    finished = draft.revision
+    draft.rename("Sample 7")
+    assert draft.markers == finished.markers
+    assert draft.revision.row["status"] == "draft"
+    draft.undo()
+    assert draft.revision == finished and draft.plate["label"] != "Sample 7"
 
 
 def listed(library):

@@ -5,6 +5,7 @@ import math
 
 from PIL import Image, ImageDraw, ImageFont
 
+from petri.domain.corrections import Marker
 from petri.domain.geometry import Ellipse
 from petri.imaging.images import OrientedImage
 from petri.storage.repository import Revision
@@ -48,23 +49,35 @@ def annotated_png(photograph: OrientedImage, revision: Revision) -> bytes:
 
 
 def caption(revision: Revision) -> list[str]:
-    """ASCII only: Pillow's built-in font lacks most other characters."""
+    """The counts, and how they came about.
+
+    ASCII only: Pillow's built-in font lacks most other characters.
+    """
     row = revision.row
-    # Only the former web interface could finish a count. Those are still opened.
-    result = {
-        "draft": "Draft - not a final count",
-        "reviewed": f"Reviewed - final count {len(revision.markers)}",
-        "unreviewable": "Unreviewable - no count",
-    }[row["status"]]
     source = SOURCES[row["source"]]
     if revision.automatic:
         source = f"{AUTOMATIC} ({row['detector']})"
         if revision.corrections:
             source += ", corrected by hand"
-    return [
-        f"{source} | {result}",
-        f"Revision {row['id']}, save {row['save_sequence']}",
-    ]
+    saved = f"Revision {row['id']}, save {row['save_sequence']}"
+    # Only the former web interface could finish a count. Those are still opened.
+    if row["status"] == "unreviewable":
+        return [f"{source} | Unreviewable - no count", saved]
+    if row["status"] == "reviewed":
+        source += " | Reviewed"
+    total = len(revision.markers)
+    automatic = len(_found(revision))
+    counts = (
+        f"Final count: {total} | Automatic: {automatic} | Manual: {total - automatic}"
+    )
+    return [counts, source, saved]
+
+
+def _found(revision: Revision) -> set[Marker]:
+    """The markers that are where petri put them. One that was moved, like one that
+    was added, was placed by hand.
+    """
+    return set(revision.markers) & set(revision.starting)
 
 
 def _draw_overlay(image: Image.Image, revision: Revision) -> None:
@@ -86,12 +99,12 @@ def _draw_overlay(image: Image.Image, revision: Revision) -> None:
         for width, color in ((halo, HALO), (line, SUGGESTED)):
             draw.line(corners, fill=color, width=width, joint="curve")
 
-    starting_ids = {marker.id for marker in revision.starting}
+    found = _found(revision)
     for marker in revision.markers:
         if marker.id in shapes:
             continue
         x, y = marker.x - PIXEL_CENTER, marker.y - PIXEL_CENTER
-        suggested = marker.id in starting_ids
+        suggested = marker in found
         for width, color in ((halo, HALO), (line, SUGGESTED if suggested else MANUAL)):
             if suggested:
                 r = radius + width / 2

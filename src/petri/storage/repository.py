@@ -7,7 +7,6 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from types import MappingProxyType
-from typing import Literal
 from uuid import uuid4
 
 from petri.domain.corrections import (
@@ -141,26 +140,47 @@ class Repository:
                  info.exif_orientation, info.width, info.height, _now()),
             )  # fmt: skip
 
-    def check_plate(
-        self,
-        plate_id: str,
-        step: Literal["outline_checked", "tuning_checked"],
-        checked: bool,
-    ) -> sqlite3.Row:
+    def rename_plate(self, plate_id: str, label: str, outline: Ellipse) -> None:
+        """A change that can be undone, so it makes a revision, with the count as it
+        was. Without an earlier revision, `outline` is saved first.
+        """
         with self._db.write() as db:
-            db.execute(
-                f"UPDATE plates SET {step} = ? WHERE id = ?", (int(checked), plate_id)
+            plate = _one(db, "plates", plate_id)
+            latest = _latest(db, plate_id) or _insert(
+                db,
+                plate_id=plate_id,
+                status="unstarted",
+                roi=json.dumps(asdict(outline)),
             )
-            return _one(db, "plates", plate_id)
+            count = (
+                "source",
+                "detector",
+                "tuning",
+                "roi",
+                "starting_markers",
+                "shapes",
+            )
+            undo = {
+                "carried": len(latest.corrections),
+                "plate": {"label": plate["label"]},
+            }
+            copy = _insert(
+                db,
+                plate_id=plate_id,
+                parent_revision_id=latest.row["id"],
+                status="draft" if latest.row["source"] else "unstarted",
+                undo=json.dumps(undo),
+                **{column: latest.row[column] for column in count},
+            )
+            _add_corrections(db, copy.row["id"], latest.corrections)
+            _change_plate(db, plate_id, {"label": label})
 
     def reset_plate(self, plate_id: str) -> None:
         """Erase everything known about a photograph, except the photograph itself."""
         with self._db.write() as db:
             _erase_revisions(db, plate_id)
             db.execute(
-                """UPDATE plates SET tuning = NULL, outline_checked = NULL,
-                          tuning_checked = NULL, notes = '', reset_at = ?
-                   WHERE id = ?""",
+                "UPDATE plates SET tuning = NULL, notes = '', reset_at = ? WHERE id = ?",
                 (_now(), plate_id),
             )
 
@@ -184,9 +204,8 @@ class Repository:
         detector: str | None = None,
         shapes: Mapping[Marker, Sequence[Point]] = MappingProxyType({}),
         corrections: Sequence[Correction] = (),
-        checked: int | None = None,
         tuning: Tuning = Tuning(),
-        plate_changes: Mapping[str, str | int | None] | None = None,
+        plate_changes: Mapping[str, str] | None = None,
         before: Ellipse | None = None,
     ) -> Revision:
         """Save an outline, and the count on it if there is one.
@@ -215,7 +234,6 @@ class Repository:
                 status="draft" if counting else "unstarted",
                 source="manual" if counting else None,
                 detector=detector,
-                checked=None if checked is None else int(checked),
                 tuning=json.dumps(asdict(tuning)) if detector else None,
                 roi=json.dumps(asdict(roi)),
                 starting_markers=json.dumps([asdict(marker) for marker in shapes]),
@@ -245,10 +263,6 @@ class Repository:
         del columns["seq"]  # It becomes the latest again.
         with self._db.write() as db:
             changes = {column: plate[column] for column in revision.undo["plate"]}
-            # Something may have been ticked since, which another undo must give back.
-            now = _one(db, "plates", plate["id"])
-            earlier = {column: now[column] for column in changes}
-            columns["undo"] = json.dumps(revision.undo | {"plate": earlier})
             _change_plate(db, plate["id"], changes)
             _insert(db, **columns)
             _add_corrections(db, columns["id"], revision.corrections)
@@ -277,11 +291,6 @@ class Repository:
                 (child_id, revision_id),
             )
             return _load(db, _one(db, "revisions", child_id))
-
-    def check_count(self, revision_id: str, expected: int, checked: bool) -> Revision:
-        with self._db.write() as db:
-            _expect(db, revision_id, expected, ("draft",))
-            return _advance(db, revision_id, expected, checked=int(checked))
 
     def save_edits(
         self,

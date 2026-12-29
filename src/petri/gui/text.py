@@ -75,6 +75,11 @@ TEXT = {
     ),
     "zoom_out_hint": ("Zoom out (Ctrl+−)", "Diminuir zoom (Ctrl+−)"),
     "zoom_in_hint": ("Zoom in (Ctrl++)", "Aumentar zoom (Ctrl++)"),
+    "rename_hint": ("Click to rename", "Clique para renomear"),
+    "rename_body": (
+        "Name in petri. The file it was opened from keeps its own.",
+        "Nome no petri. O arquivo de onde ela foi aberta mantém o seu.",
+    ),
     "fit": ("Fit", "Ajustar"),
     "fit_hint": (
         "Fit the photograph to the window (Ctrl+0)",
@@ -106,13 +111,6 @@ TEXT = {
         "Remover todos os marcadores e correções, para recomeçar. Desfazer os traz de "
         "volta.",
     ),
-    "checked": ("Checked", "Conferido"),
-    "checked_hint": (
-        "Click when you have checked this. A change you make here ticks it for you.",
-        "Clique quando tiver conferido. Uma alteração sua aqui já o marca.",
-    ),
-    "is_checked": ("✓ You checked this.", "✓ Você já conferiu isto."),
-    "is_not_checked": ("Not checked yet.", "Ainda não conferido."),
     # What a click does
     "click_marks": ("A click marks", "Um clique marca"),
     "tool_marker": ("Colony", "Colônia"),

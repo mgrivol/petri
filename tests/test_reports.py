@@ -85,13 +85,15 @@ def test_outline_rotates_clockwise(photograph):
 
 def test_captions(settings, draft):
     assert caption(draft.revision) == [
-        "Manual count | Draft - not a final count",
+        "Final count: 0 | Automatic: 0 | Manual: 0",
+        "Manual count",
         f"Revision {draft.revision.row['id']}, save 1",
     ]
     finish(settings, draft)
-    assert caption(draft.revision)[0] == "Manual count | Reviewed - final count 0"
+    assert caption(draft.revision)[1] == "Manual count | Reviewed"
     finish(settings, draft, "unreviewable")
-    assert caption(draft.revision)[0] == "Manual count | Unreviewable - no count"
+    # Without a count, not even zero.
+    assert caption(draft.revision)[:-1] == ["Manual count | Unreviewable - no count"]
 
 
 def test_caption_of_an_automatic_count(library, plate_file):
@@ -99,9 +101,20 @@ def test_caption_of_an_automatic_count(library, plate_file):
     photograph.set_outline(DISH)
     photograph.count_automatically()
     source = f"Automatic count ({VERSION})"
-    assert caption(photograph.revision)[0].startswith(f"{source} | Draft")
+    found = len(photograph.markers)
+    assert caption(photograph.revision)[:2] == [
+        f"Final count: {found} | Automatic: {found} | Manual: 0",
+        source,
+    ]
+    # An added marker and a moved one were placed by hand. A removed one is not counted.
+    moved, removed = photograph.markers[:2]
     photograph.add(400, 400)
-    assert caption(photograph.revision)[0].startswith(f"{source}, corrected by hand |")
+    photograph.move(moved, moved.x + 1, moved.y)
+    photograph.remove(removed)
+    assert caption(photograph.revision)[:2] == [
+        f"Final count: {found} | Automatic: {found - 2} | Manual: 2",
+        f"{source}, corrected by hand",
+    ]
 
 
 def test_simulated_source_and_shapes(settings, draft):
@@ -118,7 +131,7 @@ def test_simulated_source_and_shapes(settings, draft):
     connection.close()
     draft.reload()
     draft.add(75.5, 40.5)
-    assert caption(draft.revision)[0].startswith("Simulated | ")
+    assert caption(draft.revision)[1] == "Simulated"
 
     image, pixels = exported(draft), draft.oriented().pixels
     # A suggestion is hollow; an addition is a plus sign, solid in the middle.

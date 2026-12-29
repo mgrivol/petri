@@ -1,6 +1,7 @@
 """The main window: a first screen with every photograph, and one for counting."""
 
 import math
+import re
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -37,6 +38,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -48,6 +50,8 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSlider,
     QStackedWidget,
+    QStyle,
+    QStyleOptionSlider,
     QStyledItemDelegate,
     QToolButton,
     QToolTip,
@@ -62,16 +66,8 @@ from petri.domain.tuning import Spot, Tuning
 from petri.errors import PetriError
 from petri.gui import outline as edits
 from petri.gui.canvas import MARKER, SPOTS, Canvas
-from petri.gui.photographs import (
-    COUNT,
-    OUTLINE,
-    PLATE,
-    Entry,
-    Library,
-    Photograph,
-    has_work,
-)
-from petri.gui.style import app_icon, check_icon
+from petri.gui.photographs import Entry, Library, Photograph, has_work
+from petri.gui.style import app_icon
 from petri.gui.text import LANGUAGES, Texts
 
 # What can go wrong with files and storage. Anything else is a bug.
@@ -174,11 +170,14 @@ class MainWindow(QMainWindow):
             return action
 
         button("photographs", self.show_start)
-        self.name = QLabel(objectName="name")
-        self.name.setSizePolicy(
-            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
-        )
-        row.addWidget(self.name, 1)
+        # The name of the photograph. A click on it renames it.
+        self.name = _button("", self._rename, "name")
+        self.name.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        # As wide as the name, but a long one must not widen the window.
+        self.name.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.name.setMinimumWidth(1)
+        row.addWidget(self.name)
+        row.addStretch(1)
         self.undo = button("undo", self._undo, "Ctrl+Z")
         self.redo = button("redo", self._redo, "Ctrl+Y", "Ctrl+Shift+Z")
         self.reset = button("reset", self._reset_opened)
@@ -228,11 +227,10 @@ class MainWindow(QMainWindow):
         column = QVBoxLayout(panel)
         column.setContentsMargins(20, 14, 20, 14)
         column.setSpacing(8)
-        self.checks: dict[str, QPushButton] = {}
 
         self.count = QLabel(objectName="count")
         self.count_help = Help()
-        column.addWidget(self._heading(COUNT, self.count_help, self.count))
+        column.addWidget(self._heading("count_title", self.count_help, self.count))
         self.count_note = QLabel(objectName="muted", wordWrap=True)
         self.automatic_button = _text_button(
             text, "count_automatically", self._count_automatically, "primary"
@@ -271,7 +269,7 @@ class MainWindow(QMainWindow):
         row.setContentsMargins(0, 8, 0, 2)
         row.setSpacing(8)
         row.addWidget(_label(self.text, "opacity"))
-        self.opacity = Slider(0, 100)
+        self.opacity = JumpSlider(0, 100)
         self.opacity.setTracking(True)  # follow the handle while it is dragged
         self.opacity.setPageStep(10)
         row.addWidget(self.opacity, 1)
@@ -288,20 +286,14 @@ class MainWindow(QMainWindow):
         self.text.show(box.setToolTip, "opacity_hint")
         return box
 
-    def _heading(self, part: str, *extras: QWidget) -> QWidget:
-        """With a tick that the researcher controls."""
+    def _heading(self, key: str, *extras: QWidget) -> QWidget:
         bar = QWidget()
         row = QHBoxLayout(bar)
         row.setContentsMargins(0, 0, 0, 0)
-        row.addWidget(_label(self.text, f"{part}_title", "heading"))
+        row.addWidget(_label(self.text, key, "heading"))
         for extra in extras:
             row.addWidget(extra)
         row.addStretch(1)
-        check = _button("", partial(self._check, part), "check")
-        self.text.show(check.setText, "checked")
-        check.setIconSize(QSize(16, 16))
-        self.checks[part] = check
-        row.addWidget(check)
         return bar
 
     def _build_click_tools(self) -> QWidget:
@@ -350,7 +342,7 @@ class MainWindow(QMainWindow):
         )
         row.addWidget(self.refit_button, 1)
         row.addWidget(self.circle_button, 1)
-        return [self._heading(OUTLINE, _help(text, "outline_help")), buttons]
+        return [self._heading("outline_title", _help(text, "outline_help")), buttons]
 
     def _build_plate(self) -> list[QWidget]:
         text = self.text
@@ -384,7 +376,7 @@ class MainWindow(QMainWindow):
             text, "plate_reset", self._reset_tuning, "small"
         )
         return [
-            self._heading(PLATE, _help(text, "plate_help")),
+            self._heading("plate_title", _help(text, "plate_help")),
             slider("usable"),
             slider("smallest"),
             slider("largest"),
@@ -512,10 +504,6 @@ class MainWindow(QMainWindow):
         self.opacity.setValue(100)
         self._memory.setValue("photograph", photograph.plate["id"])
         self._memory.sync()
-        label = photograph.plate["label"]
-        self.name.setText(label)
-        self.name.setToolTip(label)
-        self.setWindowTitle(f"{label} - petri")
         self._show_tools(True)
         self._pages.setCurrentIndex(1)
         self._refresh()
@@ -538,6 +526,10 @@ class MainWindow(QMainWindow):
     def _refresh(self) -> None:
         """Show what is saved."""
         photograph = self.photograph
+        label = photograph.plate["label"]
+        self.name.setText(label.replace("&", "&&"))  # not a keyboard shortcut
+        self.name.setToolTip(f"{label}\n{self.text('rename_hint')}")
+        self.setWindowTitle(f"{label} - petri")
         counting, automatic = photograph.counting, photograph.automatic
         tuning = photograph.tuning
         tool = self._tool
@@ -567,12 +559,6 @@ class MainWindow(QMainWindow):
         self.undo.setEnabled(photograph.can_undo)
         self.redo.setEnabled(photograph.can_redo)
         self.reset.setEnabled(has_work((photograph.plate, photograph.revision)))
-        for part, check in self.checks.items():
-            checked = photograph.is_checked(part)
-            check.setIcon(check_icon(checked))
-            check.setEnabled(part != COUNT or counting)
-            state = self.text("is_checked" if checked else "is_not_checked")
-            check.setToolTip(f"{state}\n{self.text('checked_hint')}")
         # Keys such as Space must reach the photograph, not the last button pressed.
         self.canvas.setFocus()
 
@@ -649,14 +635,15 @@ class MainWindow(QMainWindow):
         with self._saving():
             self.photograph.redo()
 
-    def _check(self, part: str) -> None:
-        with self._saving():
-            self.photograph.set_checked(part, not self.photograph.is_checked(part))
-        self._ignore_second_click()
+    def _rename(self) -> None:
+        name = self.ask_name(self.photograph.name_parts[0])
+        if name is not None:
+            with self._saving():
+                self.photograph.rename(name)
 
-    def _change_outline(self, outline: Ellipse, by_hand: bool = True) -> None:
+    def _change_outline(self, outline: Ellipse) -> None:
         with self._counting_again():
-            left_out = self.photograph.set_outline(outline, by_hand)
+            left_out = self.photograph.set_outline(outline)
             if left_out:
                 self.canvas.notify(self.text.counted("left_out", left_out))
 
@@ -673,7 +660,7 @@ class MainWindow(QMainWindow):
             self._refresh()
             self.canvas.notify(self.text("dish_not_found"))
             return
-        self._change_outline(outline, by_hand=False)
+        self._change_outline(outline)
 
     def _reset_outline(self) -> None:
         photograph = self.photograph
@@ -752,7 +739,7 @@ class MainWindow(QMainWindow):
             self.export_to(target, mask=True)
 
     def _ask_where(self, title: str, suggestion: str) -> Path | None:
-        name = Path(self.photograph.plate["filename"]).stem
+        name = _file_name(self.photograph.plate["label"])
         dialog = QFileDialog(self, self.text(title).rstrip("…"), self._folder())
         dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
         dialog.setNameFilter("PNG (*.png)")
@@ -781,6 +768,15 @@ class MainWindow(QMainWindow):
         box = QMessageBox(QMessageBox.Icon.Warning, "petri", title, parent=self)
         box.setInformativeText(body)
         box.exec()
+
+    def ask_name(self, current: str) -> str | None:
+        """Return the new name of the photograph, without its extension, or None if it
+        was cancelled.
+        """
+        name, accepted = QInputDialog.getText(
+            self, "petri", self.text("rename_body"), text=current
+        )
+        return name if accepted else None
 
     def confirm(self, title: str, body: str, accept: str) -> bool:
         box = QMessageBox(QMessageBox.Icon.Warning, "petri", title, parent=self)
@@ -857,6 +853,31 @@ class Slider(QSlider):
 
     def wheelEvent(self, event) -> None:
         event.ignore()  # Scroll the panel instead of changing a value by accident.
+
+
+class JumpSlider(Slider):
+    """A click moves the handle to the pointer, from where it can be dragged."""
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            option = QStyleOptionSlider()
+            self.initStyleOption(option)
+
+            def part(control: QStyle.SubControl):
+                slider = QStyle.ComplexControl.CC_Slider
+                return self.style().subControlRect(slider, option, control, self)
+
+            groove = part(QStyle.SubControl.SC_SliderGroove)
+            handle = part(QStyle.SubControl.SC_SliderHandle).width()
+            self.setValue(
+                QStyle.sliderValueFromPosition(
+                    self.minimum(),
+                    self.maximum(),
+                    round(event.position().x()) - groove.x() - handle // 2,
+                    groove.width() - handle,
+                )
+            )
+        super().mousePressEvent(event)  # now on the handle, so it starts a drag
 
 
 class Help(QLabel):
@@ -1073,6 +1094,12 @@ def _thumbnail(library: Library, plate: sqlite3.Row) -> QIcon:
         return QIcon(blank)
     reader.setScaledSize(reader.size().scaled(size, Qt.AspectRatioMode.KeepAspectRatio))
     return QIcon(QPixmap.fromImageReader(reader))
+
+
+def _file_name(label: str) -> str:
+    """A photograph's name as part of a file name, which Windows must accept."""
+    name = re.sub(r"\.(jpe?g|png)$", "", label, flags=re.IGNORECASE)
+    return re.sub(r'[<>:"/\\|?*]', "-", name)
 
 
 def _dot(color: QColor) -> QIcon:
