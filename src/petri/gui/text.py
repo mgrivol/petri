@@ -202,9 +202,9 @@ TEXT = {
         "pode ser editado.",
     ),
     # Files
-    "export": ("Save annotated image…", "Salvar imagem anotada…"),
+    "export": ("Save annotated image", "Salvar imagem anotada"),
     "export_name": ("{name} count", "{name} contagem"),
-    "export_mask": ("Save masks…", "Salvar máscaras…"),
+    "export_mask": ("Save masks", "Salvar máscaras"),
     "mask_hint": (
         "Black and white images of the dish, the usable agar, or the colonies with a "
         "blue edge. Colonies marked by hand are not in their mask.",
